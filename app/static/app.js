@@ -856,9 +856,11 @@ function modelRate(m) {
   return hit ? parseFloat(hit[1]) : null;
 }
 function rateText(r) {
-  if (r == null) return "—";
+  if (r == null) return "";
   if (r === 0) return "免费";
-  return r.toFixed(2) + "x";
+  if (r <= 0.15) return "低价";
+  if (r <= 0.6) return "标准";
+  return "旗舰";
 }
 function rateTier(r) {
   if (r === 0) return "free";
@@ -867,10 +869,10 @@ function rateTier(r) {
   return "premium";
 }
 const MODEL_TIERS = [
-  ["free", "免费模型 · 0.00x"],
-  ["cheap", "低价模型 · ≤0.15x"],
-  ["std", "标准 · 0.16–0.60x"],
-  ["premium", "旗舰 · >0.60x"],
+  ["free", "免费模型"],
+  ["cheap", "低价模型"],
+  ["std", "标准模型"],
+  ["premium", "旗舰模型"],
 ];
 function modelPriceTag(id) {
   const m = S.cloud.models.find(x => x.id === id);
@@ -915,7 +917,7 @@ async function initCloud() {
       if (!group.length) return "";
       return `<optgroup label="${label}">` + group.map(m => {
         const r = m._rate;
-        const tail = r === 0 ? " · 免费" : (r != null ? " · " + r.toFixed(2) + "x" : "");
+        const tail = r === 0 ? " · 免费" : (r != null ? " · " + rateText(r) : "");
         return `<option value="${esc(m.id)}">${esc(m.name)}${tail}${m.id === window.CLOUD_PREF_MODEL ? " · 推荐" : ""}</option>`;
       }).join("") + "</optgroup>";
     }).join("");
@@ -927,16 +929,16 @@ async function initCloud() {
       if (el) {
         el.textContent = rateText(r);
         el.className = "model-price " + (r === 0 ? "free" : r != null && r <= 0.15 ? "cheap" : "");
-        el.title = r === 0 ? "当前模型限时免费（0.00x）" : r != null ? "积分倍率 " + r.toFixed(2) + "x" : "";
+        el.title = r === 0 ? "当前模型限时免费" : r != null ? "当前模型档位：" + rateText(r) : "";
       }
-      cloudStatus((m ? m.name : S.cloud.current) + " · 云端已连接" + (r === 0 ? " · 免费" : r != null ? " · " + r.toFixed(2) + "x" : ""), "ok");
+      cloudStatus((m ? m.name : S.cloud.current) + " · 云端已连接" + (r === 0 ? " · 免费" : r != null ? " · " + rateText(r) : ""), "ok");
     };
     sel.addEventListener("change", () => {
       S.cloud.current = sel.value;
       lsSet("model", sel.value);
       syncPrice();
       const m = list.find(x => x.id === sel.value);
-      toast("已切换模型：" + (m ? m.name : sel.value) + (m && m._rate === 0 ? "（免费）" : m && m._rate != null ? "（" + m._rate.toFixed(2) + "x）" : ""));
+      toast("已切换模型：" + (m ? m.name : sel.value) + (m && m._rate === 0 ? "（免费）" : m && m._rate != null ? "（" + rateText(m._rate) + "）" : ""));
     });
     S.cloud.ready = list.length > 0;
     syncPrice();
@@ -1236,7 +1238,7 @@ function renderModelPrices() {
         <span class="mp-name">${esc(m.name)}</span>
         <span class="model-price ${m._rate === 0 ? "free" : "cheap"}">${esc(rateText(m._rate))}</span>
       </button>`).join("") + `</div>
-    <p class="muted small">倍率为云端积分系数，数值越低越省；标注「免费」的为限时活动档，额度或活动期可能变化。点击即切换，选择会保存在本机。</p>`;
+    <p class="muted small">「免费」为限时活动档，「低价」「标准」「旗舰」按使用成本从低到高排列，点击即可切换，选择会保存在本机。</p>`;
   box.querySelectorAll("[data-model]").forEach(btn => btn.addEventListener("click", () => {
     S.cloud.current = btn.dataset.model;
     lsSet("model", S.cloud.current);
