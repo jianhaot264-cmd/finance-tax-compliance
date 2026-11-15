@@ -855,6 +855,28 @@ function modelRate(m) {
   const hit = String(m.credits || "").match(/x\s*([\d.]+)/i);
   return hit ? parseFloat(hit[1]) : null;
 }
+/* 云端返回的原始模型名多为内部代号，面向用户统一显示为中文档位名 */
+const MODEL_LABELS = [
+  [/^hy3/i, "混元 3"],
+  [/^hy4/i, "混元 4"],
+  [/glm/i, "智谱 GLM"],
+  [/deepseek/i, "DeepSeek"],
+  [/qwen/i, "通义千问"],
+  [/doubao/i, "豆包"],
+  [/kimi/i, "Kimi"],
+  [/gpt/i, "GPT"],
+  [/ernie/i, "文心"],
+  [/spark/i, "星火"],
+  [/hunyuan/i, "混元"],
+  [/minimax/i, "MiniMax"],
+];
+function modelLabel(name) {
+  const n = String(name || "");
+  for (const [re, label] of MODEL_LABELS) {
+    if (re.test(n)) return label;
+  }
+  return n;
+}
 function rateText(r) {
   if (r == null) return "";
   if (r === 0) return "免费";
@@ -918,7 +940,7 @@ async function initCloud() {
       return `<optgroup label="${label}">` + group.map(m => {
         const r = m._rate;
         const tail = r === 0 ? " · 免费" : (r != null ? " · " + rateText(r) : "");
-        return `<option value="${esc(m.id)}">${esc(m.name)}${tail}${m.id === window.CLOUD_PREF_MODEL ? " · 推荐" : ""}</option>`;
+        return `<option value="${esc(m.id)}">${esc(modelLabel(m.name))}${tail}${m.id === window.CLOUD_PREF_MODEL ? " · 推荐" : ""}</option>`;
       }).join("") + "</optgroup>";
     }).join("");
     sel.value = S.cloud.current;
@@ -931,14 +953,14 @@ async function initCloud() {
         el.className = "model-price " + (r === 0 ? "free" : r != null && r <= 0.15 ? "cheap" : "");
         el.title = r === 0 ? "当前模型限时免费" : r != null ? "当前模型档位：" + rateText(r) : "";
       }
-      cloudStatus((m ? m.name : S.cloud.current) + " · 云端已连接" + (r === 0 ? " · 免费" : r != null ? " · " + rateText(r) : ""), "ok");
+      cloudStatus((m ? modelLabel(m.name) : S.cloud.current) + " · 云端已连接" + (r === 0 ? " · 免费" : r != null ? " · " + rateText(r) : ""), "ok");
     };
     sel.addEventListener("change", () => {
       S.cloud.current = sel.value;
       lsSet("model", sel.value);
       syncPrice();
       const m = list.find(x => x.id === sel.value);
-      toast("已切换模型：" + (m ? m.name : sel.value) + (m && m._rate === 0 ? "（免费）" : m && m._rate != null ? "（" + rateText(m._rate) + "）" : ""));
+      toast("已切换模型：" + (m ? modelLabel(m.name) : sel.value) + (m && m._rate === 0 ? "（免费）" : m && m._rate != null ? "（" + rateText(m._rate) + "）" : ""));
     });
     S.cloud.ready = list.length > 0;
     syncPrice();
@@ -1234,8 +1256,8 @@ function renderModelPrices() {
   }
   const picks = S.cloud.models.filter(m => m._rate != null && m._rate <= 0.15).slice(0, 12);
   box.innerHTML = `<div class="model-price-grid">` + picks.map(m => `
-      <button class="model-price-item ${m.id === S.cloud.current ? "active" : ""}" data-model="${esc(m.id)}" title="切换为 ${esc(m.name)}">
-        <span class="mp-name">${esc(m.name)}</span>
+      <button class="model-price-item ${m.id === S.cloud.current ? "active" : ""}" data-model="${esc(m.id)}" title="切换为 ${esc(modelLabel(m.name))}">
+        <span class="mp-name">${esc(modelLabel(m.name))}</span>
         <span class="model-price ${m._rate === 0 ? "free" : "cheap"}">${esc(rateText(m._rate))}</span>
       </button>`).join("") + `</div>
     <p class="muted small">「免费」为限时活动档，「低价」「标准」「旗舰」按使用成本从低到高排列，点击即可切换，选择会保存在本机。</p>`;
@@ -1251,9 +1273,9 @@ function renderModelPrices() {
       el.textContent = rateText(r);
       el.className = "model-price " + (r === 0 ? "free" : "cheap");
     }
-    cloudStatus((m ? m.name : S.cloud.current) + " · 云端已连接 · " + rateText(r), "ok");
+    cloudStatus((m ? modelLabel(m.name) : S.cloud.current) + " · 云端已连接 · " + rateText(r), "ok");
     renderModelPrices();
-    toast("已切换模型：" + (m ? m.name : S.cloud.current) + "（" + rateText(r) + "）");
+    toast("已切换模型：" + (m ? modelLabel(m.name) : S.cloud.current) + "（" + rateText(r) + "）");
   }));
 }
 function renderAbout() {

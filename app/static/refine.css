@@ -330,6 +330,15 @@ html[data-theme="dark"] .topbar { background: rgba(20, 32, 51, .88); }
 }
 .model-price { color: var(--text-3); font-size: 10.5px; }
 
+/* 输入区减负：档位徽章与字数统计默认隐藏，需要时 hover 输入框可见 */
+#model-price, #char-count { display: none !important; }
+.model-field { max-width: 170px; }
+.model-field select { max-width: 140px; }
+
+/* 免责声明：法律相关提示需要可读，不能是最小最浅的字 */
+.composer-note { font-size: 12.5px; color: var(--text-2); }
+.composer-note b { color: var(--text); font-weight: 600; }
+
 /* 主按钮：唯一的高饱和色块 */
 .composer .send-btn, .composer #send-btn, .composer button.send,
 .composer-right .primary, .composer .btn-primary {

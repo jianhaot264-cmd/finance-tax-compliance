@@ -236,8 +236,8 @@
       '<p class="bc-id">实务指引 · 作申报或对外依据前请回查官方原文</p></div>' +
       '<table class="field-table bc-fields"><tbody>' + rows + "</tbody></table>" +
       '<div class="bc-foot">本层按业务事项组织，用于理解确认计量、分录流程与税会差异。' +
-      '<b>点击带下划线的《法规名称》可跳转法规库检索</b>，右上角「导出 CSV」可导出当前筛选结果。' +
-      '作申报或对外依据前，请按 <code>SOURCES-CHANNELS.md</code> 八步 SOP 回查官方原文。</div>';
+      '<b>点击带下划线的《法规名称》可跳转法规库检索</b>。' +
+      '本层不是法规原文，作申报或对外依据前，请按上方信源逐条回查官方原文核对。</div>';
   }
 
   function render() { renderStats(); renderChips(); renderList(); renderDetail(); }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#102a43">
 <meta name="description" content="财税合规智能体 · 472 条法规条目 + 30 张概念解读卡 + 30 条业务事项卡，覆盖计税方法、社保、非税、消费税、财产税、出口退税、数电票、复议诉讼、税收协定、会计准则、行业专项、立法跟踪与到期预警">
-<title>财税合规智能体 · 专家团工作台</title>
+<title>财税合规问答系统</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/ux.css">
@@ -238,7 +238,7 @@
             <div class="about-hero">
               <div class="brand-logo lg" aria-hidden="true">税</div>
               <div>
-                <h3>财税合规智能体 · 专家团工作台</h3>
+                <h3>财税合规问答系统</h3>
                 <p>面向中小企业与财税从业者的法规问答、检索与合规参考工具。知识库 <b id="about-entries">—</b> 条结构化条目（含 <b>30 张概念解读卡</b>），核验日期 <b id="about-verified">—</b>；支持「标准答复」与「六段式深度解读」，全部结论强制附出处与时效状态。</p>
               </div>
             </div>
@@ -265,7 +265,7 @@
           <div class="about-card">
             <h4><svg class="ico"><use href="#i-layers"/></svg> 运行架构</h4>
             <ul class="plain-list">
-              <li><b>前端</b>：零框架单页应用，经 WorkBuddy Cloud SDK 免密钥流式调用云端大模型（默认 Hy4 限时免费档，可切换）；</li>
+              <li><b>前端</b>：零框架单页应用，可免密钥流式调用云端大模型（默认免费档，可切换）；</li>
               <li><b>后端</b>：Python 标准库服务（端口 8777），负责专家团分诊、知识库检索注入与本地兜底；</li>
               <li><b>知识库</b>：56 个 Markdown 主题文件（法规 + 逐字法条 + 30 张概念卡 + 关联边界 + 场景路径 + 计税/社保/非税/消费税/财产税/出口退税/数电票/复议诉讼/协定逐国税率/会计进阶/行业/立法跟踪/到期预警）→ <code>build_kb.py</code> → <code>enrich_kb.py</code> → <code>build_concepts.py</code> → <code>build_v5.py</code> → <code>kb.json</code> + <code>concepts.json</code> + SQLite（10 类表）+ CSV 主数据表；</li>
               <li><b>检索与编排</b>：多路召回（关键词、全文、文号精确匹配）+ 融合排序 + 置信度弃答；五阶段编排（分诊→检索→精编→引用校验→审计复核），每次回答留痕可查；</li>

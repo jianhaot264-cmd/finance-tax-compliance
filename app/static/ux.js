@@ -342,7 +342,7 @@
       (relTitles ? `<div class="c-field c-rel"><b>相关条目</b><span class="rel-links">${relTitles}</span></div>` : "") +
       (relConcepts ? `<div class="c-field c-rel"><b>相关概念</b><span class="rel-links">${relConcepts}</span></div>` : "") +
       fields.map(([label, key]) => c[key] ? `<div class="c-field"><b>${esc(label)}</b><span>${md(stripEntryRef(stripCode(c[key])))}</span></div>` : "").join("") +
-      (c.confusions && c.confusions.length ? `<div class="c-field"><b>易混淆对照</b><span>` +
+      (c.confusions && Array.isArray(c.confusions) && c.confusions.length ? `<div class="c-field"><b>易混淆对照</b><span>` +
         c.confusions.slice(0, 3).map(x => `${md(stripCode(x.a))} vs ${md(stripCode(x.b))}：${md(x.difference)}`).join("<br>") + `</span></div>` : "") +
       (c.scenarios && c.scenarios.length ? `<div class="c-field"><b>关联场景</b><span>` +
         c.scenarios.map(x => esc(x.name)).join("、") + `</span></div>` : "") +
