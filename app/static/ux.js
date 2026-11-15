@@ -25,6 +25,14 @@
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<[^>]+>/g, "");
+  /* 面向用户：剥掉概念卡里的内部条目编号引用（如「见 16-16.2 / 21-21.1」） */
+  const stripEntryRef = (s) => String(s == null ? "" : s)
+    .replace(/见\s*\d{2}-\d{2}\.\d+(\s*\/\s*\d{2}-\d{2}\.\d+)*/g, "见对应法规条目")
+    .replace(/\b\d{2}-\d{2}\.\d+\b/g, "");
+  const stripCode = (s) => String(s == null ? "" : s)
+    .replace(/[（(]\s*C\d{2}\s*[)）]/g, "")
+    .replace(/\s*C\d{2}\b/g, "")
+    .trim();
   const toast = (m, t) => { try { window.toast(m, t || "ok"); } catch (e) { /* noop */ } };
   const CX = (o, k, d) => (o && o[k] != null ? o[k] : d);
 
@@ -98,16 +106,19 @@
     const FIELDS = ["适用范围", "确认与计量要求", "会计分录与处理流程", "税务处理规定",
       "税会差异提示", "参照依据与关键条款", "依据层级", "生效状态",
       "适用边界", "信源", "核验"];
-    let h = `<div class="deep-block bcx-block"><div class="deep-head"><b>业务事项结构化指引</b>
-      <span class="deep-meta">${items.length} 条 · 11 字段/条 · 非法规原文</span></div><div class="deep-body">`;
+    let h = `<div class="deep-block bcx-block"><div class="deep-head"><b>业务事项指引</b>
+      <span class="deep-meta">${items.length} 条实务指引</span></div><div class="deep-body">`;
     items.forEach((it, i) => {
       const f = it.fields || {};
       h += `<details class="bcx-item"${i === 0 ? " open" : ""}><summary class="bcx-summary">` +
-        `<span class="bcx-no">${esc(it.no || "")}</span>${esc(it.title || "")}` +
-        `<span class="bcx-badge">${esc(it.tier || "")} 层</span>` +
+        `${esc(it.title || "")}` +
         `<span class="bcx-badge">${esc(it.status || "")}</span></summary>` +
         `<table class="ux-matrix bcx-fields"><tbody>` +
-        FIELDS.map(k => `<tr><th>${esc(k)}</th><td>${esc(f[k] || "")}</td></tr>`).join("") +
+        FIELDS.map(k => {
+          let v = f[k] || "";
+          if (k === "依据层级") v = /A/.test(v) ? "官方来源，可直接引用" : (/B1/.test(v) ? "单一来源，引用前建议回查原文" : "汇编整理，仅供检索参考");
+          return `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
+        }).join("") +
         `</tbody></table></details>`;
     });
     h += `<div class="ux-warn">${esc(bc.note || "业务事项层为实务指引，作申报或对外依据前须回查官方原文。")}</div>` +
@@ -126,14 +137,17 @@
     const order = ["definition", "distinction", "causal", "conditions", "confusion", "limitation"];
     const byConcept = {};
     (dp.sections || []).forEach(s => { (byConcept[s.concept_id] = byConcept[s.concept_id] || []).push(s); });
+    const idx = (typeof S !== "undefined" && S.kbIndex) ? S.kbIndex : {};
     dp.concepts.forEach(c => {
-      h += `<div class="deep-sec-text" style="margin-top:10px"><span class="deep-concept" data-concept="${esc(c.id)}">${esc(c.code)} ${esc(c.name)} · ${esc(c.category)} · ${esc(c.tier)} 层</span></div>`;
+      h += `<div class="deep-sec-text" style="margin-top:10px"><span class="deep-concept" data-concept="${esc(c.id)}">${esc(c.name)} · ${esc(c.category)}</span></div>`;
       const secs = (byConcept[c.id] || []).slice().sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
       secs.forEach((s, i) => {
+        const refChips = (s.refs || []).map(r => {
+          const e = idx[r];
+          return `<span class="deep-ref" data-ref="${esc(r)}">${esc(e ? e.title : "法规条目")} ↗</span>`;
+        }).join("");
         h += `<div class="deep-sec"><div class="deep-sec-label"><i>${i + 1}</i>${esc(s.label)}</div>
-          <div class="deep-sec-text">${md(s.text)}<div>` +
-          (s.refs || []).map(r => `<span class="deep-ref" data-ref="${esc(r)}">${esc(r)} ↗</span>`).join("") +
-          `</div></div></div>`;
+          <div class="deep-sec-text">${md(s.text)}<div>${refChips}</div></div></div>`;
       });
     });
     if (dp.warnings && dp.warnings.length) {
@@ -142,7 +156,7 @@
     if (dp.confusions && dp.confusions.length) {
       h += `<div class="ux-subhead">${esc(C.label.confusions)}</div><table class="ux-matrix"><thead><tr>
         <th>概念 A</th><th>概念 B</th><th>关键不同点</th><th>判断顺序</th><th>答错后果</th></tr></thead><tbody>` +
-        dp.confusions.slice(0, 5).map(x => `<tr><td>${md(x.a)}</td><td>${md(x.b)}</td><td>${md(x.difference)}</td><td>${md(x.order)}</td><td>${md(x.cost)}</td></tr>`).join("") +
+        dp.confusions.slice(0, 5).map(x => `<tr><td>${md(stripCode(x.a))}</td><td>${md(stripCode(x.b))}</td><td>${md(x.difference)}</td><td>${md(x.order)}</td><td>${md(x.cost)}</td></tr>`).join("") +
         `</tbody></table>`;
     }
     if (dp.thresholds && dp.thresholds.length) {
@@ -184,10 +198,8 @@
     return `<details class="evidence-box"><summary>${esc(C.label.evidence)} · ${refs.length} 条</summary>` +
       refs.slice(0, 8).map(r => {
         const e = idx[r];
-        return `<div class="evidence-row"><span class="ref-chip" data-ref="${esc(r)}">${esc(r)} ↗</span>
-          <span>${esc(e ? e.title : "知识库条目")}</span>
-          <span>${esc(e ? (e.status || "") : "")}</span>
-          <span>${esc(e ? (e.tier || "") + " 层" : "")}</span></div>`;
+        return `<div class="evidence-row"><span class="ref-chip" data-ref="${esc(r)}">${esc(e ? e.title : "知识库条目")}</span>
+          <span>${esc(e ? (e.status || "") : "")}</span></div>`;
       }).join("") + `</details>`;
   }
 
@@ -262,12 +274,16 @@
   /* ---------------- 概念面板 ---------------- */
   async function loadConceptData() {
     try {
-      const [c, s] = await Promise.all([
+      const [c, s, k] = await Promise.all([
         fetch("/api/concepts").then(r => r.json()),
         fetch("/api/scenarios").then(r => r.json()),
+        fetch("/api/kb").then(r => r.json()),
       ]);
-      UX.concepts = c.concepts || [];
+      UX.concepts = (c.concepts || []).filter(x => !/元概念/.test(x.category || ""));
       UX.scenarios = s.scenarios || [];
+      UX.codeMap = {}; UX.concepts.forEach(x => { if (x.code) UX.codeMap[x.code] = x.name; });
+      const entries = (k && k.entries) || k || [];
+      UX.kbMap = new Map((Array.isArray(entries) ? entries : []).map(e => [e.id, e.title]));
       const cnt = $("#concept-count");
       if (cnt) cnt.textContent = UX.concepts.length + " 张卡 · " + UX.scenarios.length + " 个场景";
       renderConceptList();
@@ -291,7 +307,7 @@
     }
     list.innerHTML = items.map(c => `<button class="concept-item${c.id === UX.activeConcept ? " active" : ""}"
       data-id="${esc(c.id)}" role="option" aria-selected="${c.id === UX.activeConcept}">
-      <span class="c-code">${esc(c.code)}</span><span>${esc(c.name)}</span></button>`).join("");
+      <span>${esc(c.name)}</span><small>${esc(c.category)}</small></button>`).join("");
     $$(".concept-item", list).forEach(b => b.addEventListener("click", () => showConcept(b.dataset.id)));
   }
 
@@ -310,17 +326,24 @@
       ["定义", "definition"], ["定义辨析", "distinctions"], ["因果逻辑", "causal"],
       ["适用条件", "conditions"], ["边界条件与例外", "boundaries"],
       ["易混淆点", "confusions"], ["局限说明", "limitations"],
-      ["常见场景", "scenarios"], ["主要依据", "basis"], ["关联条目", "related_entries"],
-      ["关联概念", "related_concepts"], ["核验", "verified"],
+      ["常见场景", "scenarios"], ["主要依据", "basis"],
     ];
-    detail.innerHTML = `<h3>${esc(c.code)} ${esc(c.name)}</h3>
+    // 「相关条目 / 相关概念」面向用户：ID 解析为可点击标题，不再展示内部编号
+    const relIds = (c.related_entries || "").split(/[；;]/).map(s => s.trim()).filter(Boolean);
+    const relTitles = relIds.map(id => UX.kbMap && UX.kbMap.has(id)
+      ? `<button class="rel-link" data-kb-entry="${esc(id)}">${esc(UX.kbMap.get(id))}</button>`
+      : "").filter(Boolean).join("");
+    const relConcepts = (c.related_concepts || "").split(/[；;]/).map(s => s.trim()).filter(Boolean)
+      .filter(code => { const cc0 = UX.concepts.find(x => x.code === code); return cc0 && !/元概念/.test(cc0.category || ""); })
+      .map(code => `<button class="rel-link rel-concept" data-code="${esc(code)}">${esc((UX.codeMap && UX.codeMap[code]) || code)}</button>`).join("");
+    detail.innerHTML = `<h3>${esc(c.name)}</h3>
       <div class="c-meta"><span class="c-pill">${esc(c.category)}</span>
-        <span class="c-pill">${esc(c.tier)} 层</span>
-        <span class="c-pill" title="${esc(C.label.statusHint(c.status))}">${esc(c.status)}</span>
-        <span class="c-pill">${(c.sources || []).length} 个官方信源</span></div>` +
-      fields.map(([label, key]) => c[key] ? `<div class="c-field"><b>${esc(label)}</b><span>${md(c[key])}</span></div>` : "").join("") +
+        <span class="c-pill" title="${esc(C.label.statusHint(c.status))}">${esc(c.status)}</span></div>` +
+      (relTitles ? `<div class="c-field c-rel"><b>相关条目</b><span class="rel-links">${relTitles}</span></div>` : "") +
+      (relConcepts ? `<div class="c-field c-rel"><b>相关概念</b><span class="rel-links">${relConcepts}</span></div>` : "") +
+      fields.map(([label, key]) => c[key] ? `<div class="c-field"><b>${esc(label)}</b><span>${md(stripEntryRef(stripCode(c[key])))}</span></div>` : "").join("") +
       (c.confusions && c.confusions.length ? `<div class="c-field"><b>易混淆对照</b><span>` +
-        c.confusions.slice(0, 3).map(x => `${md(x.a)} vs ${md(x.b)}：${md(x.difference)}`).join("<br>") + `</span></div>` : "") +
+        c.confusions.slice(0, 3).map(x => `${md(stripCode(x.a))} vs ${md(stripCode(x.b))}：${md(x.difference)}`).join("<br>") + `</span></div>` : "") +
       (c.scenarios && c.scenarios.length ? `<div class="c-field"><b>关联场景</b><span>` +
         c.scenarios.map(x => esc(x.name)).join("、") + `</span></div>` : "") +
       `<div class="c-actions">
@@ -341,9 +364,17 @@
         if (rid) { closeConceptPanel(); try { window.openDetail(rid); } catch (e) { /* noop */ } }
         else toast(C.empty.refs, "warn");
       } else if (act === "copy") {
-        const txt = `${c.code} ${c.name}\n` + fields.map(([l, k]) => c[k] ? `${l}：${plain(c[k])}` : "").filter(Boolean).join("\n");
+        const txt = `${c.name}\n` + fields.map(([l, k]) => c[k] ? `${l}：${plain(stripCode(c[k]))}` : "").filter(Boolean).join("\n");
         try { await navigator.clipboard.writeText(txt); toast("概念卡已复制"); } catch (e) { toast("复制失败", "warn"); }
       }
+    }));
+    // 相关条目/概念点击：跳转到法规详情或对应概念卡
+    $$("[data-kb-entry]", detail).forEach(b => b.addEventListener("click", () => {
+      closeConceptPanel();
+      try { window.openDetail(b.dataset.kbEntry); } catch (e) { /* noop */ }
+    }));
+    $$("[data-code]", detail).forEach(b => b.addEventListener("click", () => {
+      showConcept(b.dataset.code);
     }));
   }
 

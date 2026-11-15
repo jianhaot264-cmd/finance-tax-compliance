@@ -505,3 +505,17 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 button:not(:disabled) { cursor: pointer; }
 .concept-item, .kb-item, .bc-item, .filter-chip, .chip-toggle,
 .clarify-opt, .followup-chip { cursor: pointer; }
+
+/* ---- 相关条目/概念：可点击的关联标签（面向用户，不再是裸 ID） ---- */
+.rel-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.rel-link {
+  display: inline-flex; align-items: center; min-height: 30px;
+  padding: 4px 11px; border: 1px solid var(--line, #e2e8f0);
+  border-radius: 999px; background: var(--surface, #fff);
+  color: var(--brand, #1d4ed8); font-size: 13px; line-height: 1.4;
+  transition: background .14s ease, border-color .14s ease;
+  text-align: left;
+}
+.rel-link:hover { background: var(--brand-soft, #eff4ff); border-color: var(--brand, #1d4ed8); }
+.concept-detail .c-rel { margin-bottom: 14px; }
+.concept-detail .c-rel > b { margin-bottom: 7px; }

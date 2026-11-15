@@ -48,12 +48,12 @@
   function exportCsv() {
     var items = visible();
     if (!items.length) { flashBtn("无可导出条目"); return; }
-    var head = ["编号", "条目ID", "标题", "分类", "层级", "生效状态"].concat(FIELDS);
+    var head = ["编号", "标题", "分类", "生效状态"].concat(FIELDS);
     var lines = [head.map(csvCell).join(",")];
     items.forEach((x) => {
       var f = x.fields || {};
-      var row = [x.no || "", x.id || "", x.title || "", shortCat(x.category),
-                 x.tier || "", x.status || ""].concat(FIELDS.map((k) => f[k] || ""));
+      var row = [x.no || "", x.title || "", shortCat(x.category),
+                 x.status || ""].concat(FIELDS.map((k) => f[k] || ""));
       lines.push(row.map(csvCell).join(","));
     });
     var d = new Date();
@@ -210,10 +210,9 @@
     }
     el.innerHTML = items.map((x) =>
       '<button class="bc-item' + (ST.selected === x.id ? " active" : "") + '" data-id="' + esc(x.id) + '" role="option">' +
-      '<span class="bc-no">' + esc(x.no || x.id) + "</span>" +
       '<span class="bc-title">' + esc(x.title) + "</span>" +
       '<span class="bc-cat">' + esc(shortCat(x.category)) + "</span>" +
-      '<span class="bc-tier">' + esc(x.tier || "") + "</span></button>").join("");
+      '<span class="bc-tier">' + esc(x.status || "") + "</span></button>").join("");
   }
 
   function renderDetail() {
@@ -231,11 +230,10 @@
        linkify(f[k] || "")) + "</td></tr>").join("");
     el.innerHTML =
       '<div class="bc-detail-head">' +
-      '<div class="bc-badges"><span class="bc-badge">' + esc(item.tier || "—") + ' 层</span>' +
-      '<span class="bc-badge">' + esc(item.status || "—") + "</span>" +
+      '<div class="bc-badges"><span class="bc-badge">' + esc(item.status || "—") + "</span>" +
       '<span class="bc-badge">' + esc(shortCat(item.category)) + "</span></div>" +
-      "<h2>" + esc(item.no || "") + " " + esc(item.title) + "</h2>" +
-      '<p class="bc-id">条目 ' + esc(item.id) + " · 业务事项结构化指引 · 非法规原文</p></div>" +
+      "<h2>" + esc(item.title) + "</h2>" +
+      '<p class="bc-id">实务指引 · 作申报或对外依据前请回查官方原文</p></div>' +
       '<table class="field-table bc-fields"><tbody>' + rows + "</tbody></table>" +
       '<div class="bc-foot">本层按业务事项组织，用于理解确认计量、分录流程与税会差异。' +
       '<b>点击带下划线的《法规名称》可跳转法规库检索</b>，右上角「导出 CSV」可导出当前筛选结果。' +

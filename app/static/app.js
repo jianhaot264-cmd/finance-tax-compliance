@@ -227,7 +227,7 @@ function welcomeHTML() {
     ["i-shield", "五道准确性护栏", "强制引用、时效过滤、不确定即承认、高风险转介"],
   ];
   return `<div class="welcome">
-    <div class="welcome-eyebrow"><svg class="ico" style="width:13px;height:13px"><use href="#i-shield"/></svg> 财税合规工作台 · 知识库 ${esc(S.meta ? S.meta.kb_version : "—")}</div>
+    <div class="welcome-eyebrow"><svg class="ico" style="width:13px;height:13px"><use href="#i-shield"/></svg> 财税合规工作台</div>
     <h2>把财税问题，<em>问到有出处</em>。</h2>
     <p>描述你的合规疑问，智能体会先检索已核验的法规知识库，再由专家团对应角色给出「结论 → 依据 → 风险提示」，并附可点击的原文条目。</p>
     <div class="cap-grid">${caps.map(c => `<div class="cap-card"><div class="cap-ico"><svg class="ico"><use href="#${c[0]}"/></svg></div><div><b>${c[1]}</b><span>${esc(c[2])}</span></div></div>`).join("")}</div>
@@ -297,7 +297,7 @@ function appendMessage(m) {
     const role = p.role || { emoji: "🧭", name: "钱合规" };
     const routed = p.routed || "lead";
     const risk = p.risk || "low";
-    const mode = p.mode || (p.kind === "llm" ? "云端大模型" : "精编答案库");
+    const mode = p.mode || (p.kind === "llm" ? "智能作答" : "法规精编");
     wrap.innerHTML = `<div class="avatar">${esc((role.name || "钱合规").slice(0, 1))}</div><div class="msg-col">
       <div class="msg-head">
         <span class="role-chip ${esc(routed)}">${esc(role.emoji || "")} ${esc(role.name || "钱合规")}</span>
@@ -409,22 +409,20 @@ function renderStructured(a, disclaimer, container) {
     html += `<div class="sec-title">知识库条目</div>`;
     a.refs.forEach(rid => {
       const e = S.kbIndex[rid];
-      if (e) html += `<span class="ref-chip" data-ref="${esc(rid)}">${esc(e.no || "")} ${inlineMD(e.title)}</span>`;
+      if (e) html += `<span class="ref-chip" data-ref="${esc(rid)}">${inlineMD(e.title)}</span>`;
     });
   }
   if (a.stage_trace && a.stage_trace.length) {
-    const labels = { triage: "① 分诊", retrieve: "② 检索", compose: "③ 精编", verify: "④ 引用校验", audit: "⑤ 合规复核" };
     const aud = a.audit || {}, ver = a.verification || {};
-    html += `<details class="stage-trace"><summary>专家团编排轨迹 · ${a.stage_trace.length} 阶段 · 置信度 ${esc(String(a.confidence ?? "—"))} · 复核：${esc(aud.verdict || "—")}</summary><div class="stage-body">`;
-    a.stage_trace.forEach(s => {
-      let d = "";
-      if (s.stage === "triage") d = `${s.role_label || s.role}｜风险 ${s.risk}`;
-      else if (s.stage === "retrieve") d = `${s.mode}｜置信度 ${s.confidence}｜命中 ${(s.top_ids || []).slice(0, 5).join("、") || "无"}${s.abstain ? "｜触发弃答" : ""}`;
-      else if (s.stage === "compose") d = `${s.owner}｜引用 ${s.ref_count} 条`;
-      else if (s.stage === "verify") d = `校验 ${s.checked} 个引用｜法规名 ${s.law_refs}｜条号 ${s.article_refs}｜${s.ok ? "通过" : "有提示"}`;
-      else if (s.stage === "audit") d = `${s.auditor || "赵审计"}｜裁定 ${s.verdict}`;
-      html += `<div class="stage-row"><b>${esc(labels[s.stage] || s.stage)}</b><span>${esc(d)}</span></div>`;
-    });
+    const verifyStage = a.stage_trace.find(s => s.stage === "verify") || {};
+    const abstained = a.stage_trace.some(s => s.stage === "retrieve" && s.abstain);
+    // 面向用户：只保留可信度结论，不暴露内部编排细节（阶段名/编号/置信度数值/审计人）
+    let summary = "";
+    if (abstained) summary = "已核对法规依据，未命中足够可靠的内容，建议补充说明或转人工";
+    else if (verifyStage.checked != null) summary = `已核对 ${verifyStage.checked} 条引用，${verifyStage.ok ? "依据一致" : "部分依据需人工复核"}`;
+    else summary = "已核对法规依据";
+    if (aud.verdict && aud.verdict !== "通过" && aud.verdict !== "一致") summary += `；${aud.verdict}`;
+    html += `<details class="stage-trace"><summary>回答依据 · ${esc(summary)}</summary><div class="stage-body">`;
     if (ver.warnings && ver.warnings.length) {
       html += `<div class="stage-warn">${ver.warnings.map(w => `<div>· ${esc(w)}</div>`).join("")}</div>`;
     }
@@ -453,7 +451,7 @@ function renderLLMAnswer(p, container) {
     e += `<div class="sec-title">知识库条目</div>`;
     p.refs.forEach(rid => {
       const ent = S.kbIndex[rid];
-      if (ent) e += `<span class="ref-chip" data-ref="${esc(rid)}">${esc(ent.no || "")} ${inlineMD(ent.title)}</span>`;
+      if (ent) e += `<span class="ref-chip" data-ref="${esc(rid)}">${inlineMD(ent.title)}</span>`;
     });
   }
   if (p.risk === "high") e += `<div class="sec-escalate">🔴 本问题涉及高风险事项，请转介执业税务师 / 律师处理；本应用输出仅供参考。</div>`;
@@ -678,7 +676,7 @@ async function sendViaCloud(q, opts = {}) {
   if (!S.conversationId) S.conversationId = uid("taxagent");
   const payload = {
     kind: "llm", content: "", reasoning: "", refs: ctx.refs || [], risk: ctx.risk,
-    role: ctx.role, routed: ctx.routed, mode: "云端大模型 · " + currentModelLabel(),
+    role: ctx.role, routed: ctx.routed, mode: "智能作答 · " + currentModelLabel(),
     disclaimer: ctx.disclaimer || "",
   };
   const msg = { role: "assistant", payload };
@@ -760,7 +758,7 @@ async function sendViaCloud(q, opts = {}) {
     S.abort = null;
     if (streamEl && streamEl._raf) { cancelAnimationFrame(streamEl._raf); streamEl._raf = null; }
   }
-  payload.mode = "云端大模型 · " + modelName(usedModel);
+  payload.mode = "智能作答 · " + modelName(usedModel);
 
   const aborted = controller.signal.aborted;
   if (aborted) {
@@ -794,15 +792,13 @@ async function sendViaCloud(q, opts = {}) {
         const tr = await resp.json();
         if (!tr || tr.error) return;
         payload.trust = tr;
-        const label = tr.gate === "block" ? "🛑 溯源硬闸"
-          : tr.gate === "warn" ? "⚠️ 溯源提示" : "✅ 溯源通过";
-        const detail = tr.grounding
-          ? `数字/文号溯源 ${Math.round((tr.grounding.coverage || 0) * 100)}%` +
-            (tr.ungrounded_claims && tr.ungrounded_claims.length
-              ? `，${tr.ungrounded_claims.length} 处未溯源` : "") : "";
+        const label = tr.gate === "block" ? "内容可靠性存疑，请谨慎参考"
+          : tr.gate === "warn" ? "部分内容未能核实，请注意核对" : "关键数据已与法规原文核对";
+        const detail = tr.ungrounded_claims && tr.ungrounded_claims.length
+          ? `有 ${tr.ungrounded_claims.length} 处表述未能对应到具体法规，建议复核` : "";
         const bar = document.createElement("div");
         bar.className = "trust-bar " + tr.gate;
-        bar.innerHTML = `<b>${label}</b><span>${esc(detail)} · 信任分 ${(tr.trust_score ?? 0).toFixed(2)}</span>`;
+        bar.innerHTML = `<b>${label}</b>${detail ? `<span>${esc(detail)}</span>` : ""}`;
         body.appendChild(bar);
         if (tr.warnings && tr.warnings.length) {
           const tip = document.createElement("div");
@@ -1025,7 +1021,7 @@ function renderKbList() {
     if (e.category !== lastCat) { lastCat = e.category; html += `<div class="kb-cat-title">${esc(e.category)}</div>`; }
     const fav = S.favorites.has(e.id);
     html += `<div class="kb-item ${S.activeDetail === e.id ? "active" : ""}" data-id="${esc(e.id)}" role="option" tabindex="0" aria-selected="${S.activeDetail === e.id}">
-      <span class="t"><b>${fav ? "★ " : ""}${highlight(e.title, q)}</b><small>${esc(e.no || "")} ${esc(e.category)}</small></span>
+      <span class="t"><b>${fav ? "★ " : ""}${highlight(e.title, q)}</b><small>${esc(e.category)}</small></span>
       <span class="st ${statusClass(e.status)}">${esc(e.status)}</span></div>`;
   });
   box.innerHTML = html;
@@ -1044,7 +1040,7 @@ function renderKbList() {
 }
 function fieldOrder(fields) {
   const order = ["文号", "发文机关", "效力层级", "公布/施行", "时效性", "适用范围", "信源", "核验"];
-  return Object.keys(fields).sort((a, b) => {
+  return Object.keys(fields).filter(k => k !== "_derived_doc_no").sort((a, b) => {
     const ia = order.indexOf(a), ib = order.indexOf(b);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   });
@@ -1075,15 +1071,27 @@ function openDetail(id) {
         <button id="detail-fav" class="${fav ? "on" : ""}" title="${fav ? "取消收藏" : "收藏"}"><svg class="ico"><use href="#i-star"/></svg></button>
         <button id="detail-copy" title="复制条目摘要"><svg class="ico"><use href="#i-copy"/></svg></button>
       </div></div>
-    <div class="detail-sub"><span class="detail-crumb">${esc(e.category)}</span><span>›</span><span>${esc(e.no || e.id)}</span>
-      <span class="st ${statusClass(e.status)}">${esc(e.status)}</span>
-      <span class="tier ${e.tier === "A" ? "tier-a" : "tier-b"}" title="${e.tier === "A" ? "10 项元数据齐备且至少两个官方信源" : (e.tier === "B1" ? "元数据齐备但仅单一信源" : (e.entry_type === "regulation" ? "法规型条目存在元数据缺口，作为依据前须回查原文" : "汇编/表格型条目，仅供检索线索"))}">${e.tier === "A" ? "A 生产级 · 双源核验" : (e.tier === "B1" ? "B1 · 单源待复核" : "B2 · 汇编/参考层")}</span>
-      ${e.entry_type ? `<span class="etype">${esc(ENTRY_TYPE_LABEL[e.entry_type] || e.entry_type)}</span>` : ""}
-      <span>来源 ${esc(e.source_file || "")}</span></div>`;
+    <div class="detail-sub"><span class="detail-crumb">${esc(e.category)}</span>
+      <span class="st ${statusClass(e.status)}">${esc(e.status)}</span></div>`;
   if (Object.keys(e.fields).length) {
     html += `<table class="field-table">`;
     fieldOrder(e.fields).forEach(k => {
       const v = String(e.fields[k] || "");
+      // 面向用户：关联条目/概念 ID 解析为可点击标题
+      if (k === "关联条目" || k === "关联概念") {
+        const isEntry = k === "关联条目";
+        const links = v.split(/[；;]/).map(s => s.trim()).filter(Boolean)
+          .map(tid => {
+            if (isEntry) {
+              const t = S.kbIndex[tid];
+              return t ? `<button class="rel-link" data-ref="${esc(tid)}">${esc(t.title)}</button>` : "";
+            }
+            const cc = (S.concepts || []).find(x => x.code === tid);
+            return cc ? `<button class="rel-link rel-concept" data-concept="${esc(cc.id)}">${esc(cc.name)}</button>` : "";
+          }).filter(Boolean).join("");
+        if (links) html += `<tr><td>${esc(k)}</td><td><span class="rel-links">${links}</span></td></tr>`;
+        return;
+      }
       const flag = /待核验|待复核|已到期|未通过|草案/.test(v) ? " flag" : "";
       html += `<tr><td>${esc(k)}</td><td class="${flag}">${inlineMD(v).replace(/\n/g, "<br>")}</td></tr>`;
     });
@@ -1108,6 +1116,11 @@ function openDetail(id) {
   });
   $("#detail-back").addEventListener("click", () => pane.classList.add("empty"));
   pane.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => openDetail(b.dataset.go)));
+  pane.querySelectorAll("[data-concept]").forEach(b => b.addEventListener("click", () => {
+    try { window.UX && UX.openConceptPanel && UX.openConceptPanel(b.dataset.concept); } catch (e) { /* noop */ }
+  }));
+  // 相关条目链接（rel-link[data-ref]）点击跳转
+  pane.querySelectorAll(".rel-link[data-ref]").forEach(b => b.addEventListener("click", () => openDetail(b.dataset.ref)));
   bindRefs(pane);
   if (window.innerWidth <= 720) pane.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -1247,7 +1260,6 @@ function renderAbout() {
   $("#about-verified").textContent = S.meta.verified_at;
   renderModelPrices();
   $("#about-facts").innerHTML = [
-    ["知识库", S.meta.kb_version + " · " + S.meta.files + " 个主题文件"],
     ["法规条目", S.meta.entries + " 条"], ["精编问答", S.meta.rules + " 条"],
     ["核验日期", S.meta.verified_at], ["服务端口", S.meta.port],
   ].map(([k, v]) => `<span class="fact"><b>${esc(v)}</b>${esc(k)}</span>`).join("");
@@ -1451,14 +1463,16 @@ async function init() {
   bindEvents();
   applySettings();
   try {
-    const [meta, examples, kb] = await Promise.all([
+    const [meta, examples, kb, concepts] = await Promise.all([
       fetch("/api/meta").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }),
       fetch("/api/examples").then(r => r.json()),
       fetch("/api/kb").then(r => r.json()),
+      fetch("/api/concepts").then(r => r.json()).catch(() => ({ concepts: [] })),
     ]);
     S.meta = meta; S.examples = examples; S.kb = kb;
+    S.concepts = concepts.concepts || [];
     S.kbIndex = {}; kb.entries.forEach(e => { S.kbIndex[e.id] = e; e._blob = kbBlob(e); });
-    $("#kb-summary").textContent = `知识库 ${meta.kb_version} · ${meta.entries} 条法规 · ${meta.rules} 条精编问答`;
+    $("#kb-summary").textContent = `${meta.entries} 条法规 · ${meta.rules} 条精编问答`;
     $("#view-sub").textContent = TAB_META.chat[1];
     renderExamples(); renderKbFilters(); renderKbList();
     S.inc.tables = parseIncentiveTables(); renderIncFilters(); renderIncentives();
@@ -1470,6 +1484,7 @@ async function init() {
   }
   initCloud();
 }
+window.openDetail = openDetail;
 function showKbDetailEmpty() {
   $("#kb-detail").classList.add("empty");
   $("#kb-detail").innerHTML = `<div class="detail-empty">
