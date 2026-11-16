@@ -247,8 +247,24 @@ def main():
         status = e.get("status", "") or ""
         status_norm = status if status in (VALID_STATUS | {ASSEMBLY_STATUS}) else ""
         if not status_norm:
+            # 2026-11-16 修复：状态兜底先看「时效性/生效状态」字段本身，
+            # 再看 blob。此前直接在 blob 里搜「草案」，会把正文转述他法修订
+            # （如 01-1.8「推动修订征管法…修订草案即其落实」）误判为草案阶段。
+            # 字段优先级：草案/未生效 > 废止 > 现行（与 build_kb STATUS_RE 语义一致）。
+            eff_txt = ""
+            f0 = e.get("fields")
+            if isinstance(f0, dict):
+                eff_txt = (str(f0.get("时效性", "") or "") +
+                           str(f0.get("生效状态", "") or "") +
+                           str(f0.get("状态", "") or ""))
             if etype in ("table_row", "digest", "relation", "scenario", "verification"):
                 status_norm = ASSEMBLY_STATUS
+            elif eff_txt and re.search(r"草案|征求意见|预备|未生效|计划阶段|立法计划|一审", eff_txt):
+                status_norm = "草案阶段"
+            elif eff_txt and re.search(r"已废止|已失效|已到期", eff_txt):
+                status_norm = "已废止"
+            elif eff_txt and "现行" in eff_txt:
+                status_norm = "现行有效"
             elif "现行有效" in blob:
                 status_norm = "现行有效"
             elif "草案" in blob or "征求意见" in blob:

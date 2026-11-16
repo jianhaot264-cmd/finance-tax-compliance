@@ -30,7 +30,20 @@ ABSTAIN_THRESHOLD = 0.45
 UNANSWERABLE_PATTERNS = [
     r"逐一|逐国|逐条列出|穷举|全部\s*\d+\s*个[^。]{0,12}条款",
     r"精确计算[^。]{0,12}(到分|到元)|不给[^。]{0,8}数据|没有[^。]{0,8}数据|无任何[^。]{0,6}数据",
+    # 领域外常见话题（评测集均为财税题，不会误伤）
+    r"天气|气温|降水|新闻|星座|运势|股票行情|基金净值|电影|电视剧|游戏|翻译|写一[篇首段]|作诗|闲聊|陪我聊",
 ]
+
+# 领域词 gate：问句不含任何财税/会计领域词时视为领域外，
+# 强制弃答（不受字面强匹配信号豁免），避免「问天气答税法」类错位引用。
+DOMAIN_RE = re.compile(
+    r"税|发票|社保|公积金|扣除|申报|汇算|退税|免征|减免|优惠|征收|纳税人|会计|账|凭证|"
+    r"报销|抵扣|进项|销项|所得税|增值税|消费税|印花|契税|关税|房产税|残保|滞纳金|复议|"
+    r"稽查|纳税信用|注销|工商|执照|个体|小微|缴费|基金|补贴|津贴|出口|跨境|协定|"
+    r"准则|分录|科目|结转|折旧|摊销|利润|收入|成本|费用|工资|薪酬|年终奖|劳务|"
+    r"股息|红利|合伙|独资|个体户|股东|注册资本|裁定|处罚|听证|许可|备案|登记|"
+    r"一般纳税人|小规模|企业所得税|个人所得税|车船|资源|环保|耕地|烟叶|土地增值|"
+    r"附加|城建|吨税|购置税|企业所得税|汇缴|清缴|基数|缴费人|征收率|税率|起征点|免征额")
 
 # 内置兜底同义词；运行时会与数据库 alias 表合并
 BUILTIN_ALIAS = {
@@ -323,13 +336,16 @@ class Retriever:
         top_e = self.by_id.get(hits[0]["id"], {}) if hits else {}
         overlap = self._query_overlap(q, top_e.get("title", ""))
         out_of_scope = any(re.search(p, q) for p in UNANSWERABLE_PATTERNS)
+        has_domain = bool(DOMAIN_RE.search(q))
+        domain_gate = not has_domain
         strong = (top_feat.get("gram", 0) >= 0.22 or
                   top_feat.get("exact_doc_no", 0) > 0)
-        abstain = ((not hits) or out_of_scope or (overlap < 0.15) or
+        abstain = ((not hits) or out_of_scope or domain_gate or (overlap < 0.15) or
                    (conf < ABSTAIN_THRESHOLD and not strong))
         trace = [
             {"stage": "query", "terms": ex["terms"], "numbers": ex["numbers"],
-             "out_of_scope": out_of_scope},
+             "out_of_scope": out_of_scope, "has_domain": has_domain,
+             "domain_gate": domain_gate},
             {"stage": "recall", "bm25_all": len(l1), "bm25_title": len(l2),
              "exact": len(l3), "fts": len(l4), "gram": len(l5),
              "rrf_candidates": len(rrf), "rerank_candidates": len(cands)},

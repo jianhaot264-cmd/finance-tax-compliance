@@ -1,6 +1,6 @@
 {
  "summary": {
-  "run_at": "2026-11-16 13:13:38",
+  "run_at": "2026-11-16 13:26:57",
   "kb_version": "v15.0",
   "total_cases": 188,
   "auto_cases": 109,
@@ -819,7 +819,7 @@
     "29-29.4"
    ],
    "confidence": 0.7008,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 0.5,
@@ -860,7 +860,7 @@
     "19-19.1"
    ],
    "confidence": 0.6815,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -1322,7 +1322,7 @@
     "15-15.1"
    ],
    "confidence": 0.75,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -1363,7 +1363,7 @@
     "31-31.6"
    ],
    "confidence": 0.7768,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -1577,7 +1577,7 @@
     "40-40.6"
    ],
    "confidence": 0.6878,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -3319,7 +3319,7 @@
     "27-27.13"
    ],
    "confidence": 0.692,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -3501,7 +3501,7 @@
     "26-26.4"
    ],
    "confidence": 0.6605,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -3589,7 +3589,7 @@
     "15-15.14"
    ],
    "confidence": 0.6632,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -3766,7 +3766,7 @@
     "22-22.2"
    ],
    "confidence": 0.7101,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -3895,7 +3895,7 @@
     "50-50.6"
    ],
    "confidence": 0.6438,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -4721,7 +4721,7 @@
     "47-47.1"
    ],
    "confidence": 0.6601,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -5474,7 +5474,7 @@
     "25-25.3"
    ],
    "confidence": 0.6278,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 0.5,
@@ -6214,7 +6214,7 @@
     "22-22.2"
    ],
    "confidence": 0.7101,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 0.5,
@@ -6262,7 +6262,7 @@
     "26-26.4"
    ],
    "confidence": 0.6605,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -6356,7 +6356,7 @@
     "15-15.14"
    ],
    "confidence": 0.6632,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -6686,7 +6686,7 @@
     "27-27.6"
    ],
    "confidence": 0.7101,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 0.3333333333333333,
@@ -6827,7 +6827,7 @@
     "50-50.6"
    ],
    "confidence": 0.6438,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -7210,7 +7210,7 @@
     "27-27.2"
    ],
    "confidence": 0.6301,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 0.25,
@@ -7453,7 +7453,7 @@
     "10-10.1"
    ],
    "confidence": 0.8307,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
    "mrr_legacy": 1.0,
@@ -7865,7 +7865,7 @@
     "17-17.2"
    ],
    "confidence": 0.6333,
-   "abstain": false,
+   "abstain": true,
    "recall_legacy": 0.0,
    "recall_v5": 1.0,
    "mrr_legacy": 0.0,
