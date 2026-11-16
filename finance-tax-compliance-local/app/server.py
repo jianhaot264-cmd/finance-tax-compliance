@@ -1908,25 +1908,118 @@ def _filtered_hits(q, v5_hits, min_rel=0.12, topk=6):
     return out
 
 
-def _excerpt_conclusion(q, entries):
-    """G4：基于过滤后条目的结构化字段生成受控摘录，不创造新事实。"""
+def _clean(text):
+    return re.sub(r"[*`#|]", "", str(text or "")).replace("\n", " ").strip()
+
+
+def _sentences(e):
+    f = e.get("fields") or {}
+    raw = " ".join(str(f.get(k, "")) for k in
+                   ("核心条款", "合规要点", "定义", "公布/施行", "时效性"))
+    raw += " " + str(e.get("body_md", ""))
+    out = []
+    for s in re.split(r"[。；\n]|(?=\s?[①②③④⑤⑥⑦⑧⑨⑩])|\s{2,}", _clean(raw)):
+        s = s.strip(" ：:，,、")
+        if 8 <= len(s) <= 220:
+            out.append(s)
+    return out
+
+
+# 问题意图 → 抽句关键词（句子必须命中至少一个，否则视为该条目未直接回答）
+SHAPE_RULES = [
+    ("timepoint", r"什么时候(确认|申报|缴纳|预缴|扣缴)|何时(确认|申报|缴纳)|纳税义务发生", ["确认", "之日", "当日", "次月", "收款日", "发生", "申报"]),
+    ("time",   r"什么时候|何时|施行|生效|执行期|到期|截止", ["施行", "生效", "自", "年", "月", "日"]),
+    ("amount", r"多少|比例|限额|税率|额度|几%|多少钱", ["%", "‰", "限额", "比例", "不超过", "以下", "减按", "免征", "起征点"]),
+    ("howto",  r"怎么办|怎么处理|如何办理|怎么操作|流程|材料|怎么开|怎么红冲", ["应当", "须", "需要", "办理", "提交", "申请", "开具", "红冲", "作废", "重开"]),
+    ("where",  r"怎么查|哪里查|在哪查|查询|网站|入口|渠道", ["网站", "平台", "电子税务局", "12366", "税务总局", "查询", "办税"]),
+    ("exempt", r"免征|免税|还能免|能不能免|不征税|起征点", ["免征", "免税", "起征点", "减按", "不征"]),
+    ("judge",  r"能不能|可以吗|是否|有效吗|允许吗|能否", ["不得", "应当", "可以", "无效", "有效", "免征", "准予"]),
+    ("diff",   r"区别|差异|不同|有什么不一样", []),
+]
+
+
+def _answer_shape(q):
+    for name, pat, kws in SHAPE_RULES:
+        if re.search(pat, q or ""):
+            return name, kws
+    return "general", []
+
+
+def _synth_conclusion(q, entries):
+    """G4 v2：按问题意图在多个条目中抽取原文句合成结论。
+    只做原文切片与拼接（含来源条目编号），不改写、不生成新事实；
+    抽不到对应类型句子时如实说明缺口，不退化成虚假结论。"""
     if not entries:
         return None
+    shape, kws = _answer_shape(q)
+    qterms = _q_terms(q)
+    best = None  # (score, sentence, entry)
+    for e in entries[:8]:
+        for s in _sentences(e):
+            hit_q = sum(1 for t in qterms if t in s)
+            # 句子或条目标题必须包含问题实体（2-gram）：
+            # 允许"2026-01-01 施行"这类无主语短句通过条目标题对齐。
+            ent_in_title = any(t in str(e.get("title", "")) for t in qterms)
+            allow_title_ent = shape in ("time", "amount")
+            if hit_q == 0 and not (allow_title_ent and ent_in_title):
+                continue
+            if shape == "time":
+                # 按用户用词对齐：问"施行"只接受含"施行"的句子，问"生效"才接受"生效"
+                need = "施行" if "施行" in q else ("生效" if "生效" in q else None)
+                if need and need not in s:
+                    continue
+                if not re.search(r"施行|生效|自.*起", s):
+                    continue
+                # 必须有完整日期（YYYY-… 或 X月X日），避免"2026 年起自选生效"类口径句
+                if not re.search(r"\d{4}\s*[-年]\s*\d{1,2}|\d{1,2}\s*月\s*\d{1,2}\s*日", s):
+                    continue
+            if shape == "timepoint" and not re.search(r"确认|之日|当日|次月|收款日|发生", s):
+                continue
+            if shape == "exempt" and not re.search(r"免征|免税|起征点", s):
+                continue
+            if shape == "howto":
+                # 问"丢失/重开/红冲"等具体场景时，句子须命中同一场景词，否则回退缺口
+                scene = re.search(r"丢失|遗失|重开|红冲|作废|退回", q or "")
+                if scene and scene.group(0) not in s:
+                    continue
+                if not re.search(r"应当|须|需要|办理|提交|申请|开具|红冲|作废|重开|丢失|遗失", s):
+                    continue
+            hit_kw = sum(1 for k in kws if k in s) if kws else 0
+            score = hit_kw * 3 + hit_q + (1 if ent_in_title else 0)
+            if shape == "time" and "施行" in s:
+                score += 3
+            score = hit_kw * 3 + hit_q + (1 if ent_in_title else 0)
+            if best is None or score > best[0]:
+                best = (score, s, e)
+    if shape == "diff" and len(entries) >= 2:
+        parts = []
+        for e in entries[:2]:
+            cand = max(((_sum_q(s, qterms), s) for s in _sentences(e)), default=(0, ""))
+            if cand[1]:
+                parts.append(f"《{e['title']}》：{cand[1]}（依据 {e['id']}）")
+        if parts:
+            return "对比两条相关条目（均为原文摘录，未做取舍判断）：" + "；".join(parts)
+    if best and best[0] >= (3 if shape == "general" else 4):
+        s, e = best[1], best[2]
+        return f"{s}（依据：{e['id']}《{e['title']}》）"
+    # 未抽到匹配类型的句子：给最相关条目首句 + 明确缺口
     e = entries[0]
-    f = e.get("fields") or {}
-    src = (str(f.get("核心条款") or f.get("定义") or f.get("合规要点") or e.get("body_md") or "")
-           .replace("\n", " ").strip())
-    src = re.sub(r"[*`#|]", "", src)
-    # 取与问题最相关的前两句，避免大段复述
-    sentences = [s for s in re.split(r"[。；]", src) if s.strip()]
-    picked = []
-    for s in sentences:
-        picked.append(s.strip())
-        if sum(len(x) for x in picked) >= 140:
-            break
-    body = "；".join(picked)[:180]
-    return (f"知识库条目摘录（未做综合判断，仅供定位原文）：《{e['title']}》——{body}"
-            if body else None)
+    first = next((s for s in _sentences(e)), "")
+    if not first:
+        return None
+    shape_cn = {"time": "时间/施行", "amount": "金额或比例", "howto": "办理步骤",
+                "where": "查询渠道", "judge": "判定结论", "general": "直接答案"}.get(shape, "直接答案")
+    return (f"知识库条目未直接给出「{shape_cn}」的原文表述；以下为最相关条目摘录："
+            f"{first}（依据：{e['id']}《{e['title']}》）")
+
+
+def _sum_q(s, qterms):
+    return sum(1 for t in qterms if t in s)
+
+
+def _excerpt_conclusion(q, entries):
+    """兼容旧调用：统一走意图合成。"""
+    return _synth_conclusion(q, entries)
 
 
 SYSTEM_PROMPT = (
@@ -2018,7 +2111,7 @@ def build_llm_context(q, mode="standard"):
             "fallback": local,
             "disclaimer": "涉税数值由本地确定性引擎产出；本工具仅用于辅助合规自查，不构成专业税务/法律意见。",
         }
-    v5 = RETRIEVER.retrieve(q, mode="v5", topk=6)
+    v5 = RETRIEVER.retrieve(q, mode="v5", topk=8)
     ids = list(dict.fromkeys(list(local["refs"])[:4] + [h["id"] for h in v5["hits"]]))[:6]
     # ---- 自适应外部核验（策略 v1）：默认关闭；仅触发条件成立时访问白名单官方渠道 ----
     hit_entries = [ENTRY_MAP[i] for i in ids if i in ENTRY_MAP]
@@ -2491,7 +2584,7 @@ def ask_local(q, mode="standard"):
         })
     else:
         # G4：先做相关性与内容过滤，再给受控摘录结论；引用只保留实际展示的条目
-        hits = _filtered_hits(q, v5["hits"])
+        hits = _filtered_hits(q, v5["hits"], topk=8)
         if not hits:
             ans["mode"] = "abstain"
             ans["refs"] = []
@@ -2519,7 +2612,7 @@ def ask_local(q, mode="standard"):
         r"怎么入账|如何入账|怎样入账|会计分录|账务处理|需要准备什么材料|怎么办|如何办理|怎么办理", q))
     if (operational and not force_abstain and v5["hits"]
             and ans["mode"] == "abstain"):
-        hits = _filtered_hits(q, v5["hits"])
+        hits = _filtered_hits(q, v5["hits"], topk=8)
         if hits:
             ans["mode"] = "retrieval"
             concl = _excerpt_conclusion(q, hits)
