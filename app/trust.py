@@ -418,10 +418,12 @@ def trust_report(q: str, answer_text: str, cited_entries: list[dict],
         warnings.extend(source_gate(external_evidence)["warnings"])
 
     # ---- L1 时效性 ----
-    expired, expiring, stale = [], [], []
+    expired, expiring, stale, drafts = [], [], [], []
     for e in cited_entries:
         es = expiry_state(e, today)
         st = (e.get("status") or e.get("status_norm") or "")
+        if st == "草案阶段" or "草案" in str(e.get("fields", {}).get("时效性", "")):
+            drafts.append(e["id"])
         if es == "expired" or st == "已废止":
             expired.append(e["id"])
         elif es == "expiring":
@@ -446,6 +448,9 @@ def trust_report(q: str, answer_text: str, cited_entries: list[dict],
     if stale:
         warnings.append(
             f"🕐 {len(stale)} 条引用距上次核验已超 {HARD_RECHECK_DAYS} 天，建议按 SOURCES-CHANNELS.md 回查原文")
+    if drafts:
+        warnings.append(
+            f"📐 引用条目含草案阶段（{('、'.join(drafts[:3]))}），不得作为现行规定或申报依据")
 
     # ---- L2 权威性 ----
     ranks = []
@@ -494,7 +499,7 @@ def trust_report(q: str, answer_text: str, cited_entries: list[dict],
     # warn 仅保留真实风险：到期、核验过期、grounding 覆盖率偏低、条目间冲突。
     if expired or ungrounded or any(c["type"] == "status_conflict" for c in conflicts):
         gate = "block"
-    elif (expiring or stale or grounding["coverage"] < 0.85 or conflicts):
+    elif (expiring or stale or drafts or grounding["coverage"] < 0.85 or conflicts):
         gate = "warn"
     else:
         gate = "allow"

@@ -660,7 +660,15 @@ async function ask(q, opts = {}) {
     const mode = (window.UX && window.UX.mode) || opts.mode || "standard";
     if (isOutOfDomain(q)) await sendLocal(q, { mode });       /* P2：领域外强制本地弃答，不喂给云端模型 */
     else if (isCalcQuestion(q) || isVagueQuestion(q)) await sendLocal(q, { mode });  /* 计算/模糊意图强制本地 */
-    else if (S.cloud.ready && S.cloud.current) await sendViaCloud(q, { mode });
+    else if (localStorage.getItem("taxqa-local-only") === "1") await sendLocal(q, { mode }); /* P0-E 仅本地开关 */
+    else if (S.cloud.ready && S.cloud.current) {
+      if (!window.__cloudNotified) {
+        window.__cloudNotified = true;
+        localStorage.setItem("taxqa-cloud-notice", "1");
+        toast("云端作答会把本轮问题与知识库上下文发送到外部服务；如涉敏感信息请勾选「仅本地」");
+      }
+      await sendViaCloud(q, { mode });
+    }
     else await sendLocal(q, { mode });
   } catch (err) {
     pushError("请求失败：" + (err && err.message ? err.message : String(err)));
@@ -1475,6 +1483,15 @@ function bindEvents() {
     updateScrollBtn();
   });
   $("#scroll-bottom").addEventListener("click", () => { S.stick = true; scrollChat(true); });
+
+  if (document.getElementById("opt-local-only")) {
+    document.getElementById("opt-local-only").checked = localStorage.getItem("taxqa-local-only") === "1";
+    document.getElementById("opt-local-only").addEventListener("change", e => {
+      localStorage.setItem("taxqa-local-only", e.target.checked ? "1" : "0");
+    });
+  }
+  // P0-E 首次使用云端前告知数据流向
+  window.__cloudNotified = localStorage.getItem("taxqa-cloud-notice") === "1";
 
   // 法规库
   const kbSearch = debounce(v => { S.kbView.q = v; renderKbList(); }, 160);

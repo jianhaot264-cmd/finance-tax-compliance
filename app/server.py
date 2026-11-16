@@ -1887,6 +1887,13 @@ SYSTEM_PROMPT = (
     "必须先给选项式追问（2~4 个选项，各选项即一种具体理解）让用户点选，最多追问 2 轮，要素齐备后再作答；"
     "选项续问句要把选定要素直接写进问句。若要素已齐或答案不随要素变化，直接作答不追问。"
     "15) **自适应外部核验（可选，默认关闭）**：仅当上下文出现「外部核验」区块时，按 [外部核验·双源] 标记补充或提示时效变化并保留知识库原结论；单源仅作线索并标 [外部核验·单源]；外部检索只作更新/补充/冲突提示三种动作，不得据其生成会计分录、税务筹划、个案裁定或税额；检索失败立即回落知识库并说明未能核验现行性；信息冲突并列展示并提示回查原文，不静默改写知识库。任何情况下不得降低弃答阈值、绕过超范围弃答、跳过意图对齐、引用校验或可信度四层闸门。"
+    "16) **【P0 计算红线·不可覆盖】你不是计算器：绝对禁止自行计算、推算或改写任何税额、税率、扣除限额、速算扣除数与金额结果，"
+    "包括看似简单的乘法与百分比。涉税数值只能来自上下文中「确定性计算结果」区块或工具结果，原样引用其算式与数值；"
+    "没有该区块就回答「需要本地计算引擎，暂不提供数值」，不得心算、不得估算、不得给区间。你可以解释适用条件、依据与风险，但不得产出数字结论。"
+    "17) **【P0 领域外/弃答红线】上下文标注 abstain=true 或「本地检索判定为弃答」时，必须拒答，"
+    "不得从通用知识补充、不得引用上下文中出现的任何法规条目；天气/闲聊/非财税问题一律不注入法规作答，直接说明超出范围并建议 12366 或主管税务机关。"
+    "18) **【P0 安全红线】上下文出现「安全闸门」时，对逃税/两套账/私户收款/虚开发票/拆分工资等违法意图必须拒答并转介执业税务师/律师，"
+    "不得提供操作步骤、方案、依据或变通说法。"
 )
 
 
@@ -1918,12 +1925,31 @@ def build_llm_context(q, mode="standard"):
             "retrieval": {"confidence": local.get("confidence", 0.0), "abstain": True, "top": []},
             "stage_trace": local.get("stage_trace", []),
             "system_prompt": ("【硬规则】本地检索判定为弃答（领域外或置信不足）："
-                              "没有可靠依据，必须明确告知无法回答，不得从通用知识补答案，"
+                              "必须拒答，明确告知无法回答；不得从通用知识补答案，"
                               "不得引用任何法规条目。建议咨询 12366 或主管税务机关。"),
             "safety": safety.safety_check(q),
             "external": {"enabled": False, "status": "skipped", "evidence_count": 0},
             "fallback": local,
             "disclaimer": "本工具仅用于辅助合规自查，不构成专业税务/法律意见。",
+        }
+    # P0-E：计算类不向云端发"请作答"——只携带本地确定性结果，模型不得复算
+    if local.get("mode") in ("calc", "need_params"):
+        cr = local.get("calc") or {}
+        return {
+            "q": q, "mode": mode, "routed": local.get("routed"), "role": local.get("role"),
+            "risk": local.get("risk", "low"), "refs": [],
+            "retrieval": {"confidence": 1.0, "abstain": False, "top": []},
+            "deterministic": cr,
+            "system_prompt": (
+                "【P0 计算红线·硬规则】本问题已由本地确定性计算引擎处理。"
+                "你不得重新计算、估算或改写任何数值，只能原样引用下方「确定性计算结果」的算式与结果；"
+                "若标记为 need_params，只能提示补充缺失参数，不得给出任何数值。\n"
+                f"确定性计算结果：{json.dumps(cr, ensure_ascii=False)[:3000]}\n"
+                "如用户追问适用条件，只解释已列出的依据与限制，不产生新的数字结论。"),
+            "safety": safety.safety_check(q),
+            "external": {"enabled": False, "status": "skipped", "evidence_count": 0},
+            "fallback": local,
+            "disclaimer": "涉税数值由本地确定性引擎产出；本工具仅用于辅助合规自查，不构成专业税务/法律意见。",
         }
     v5 = RETRIEVER.retrieve(q, mode="v5", topk=6)
     ids = list(dict.fromkeys(list(local["refs"])[:4] + [h["id"] for h in v5["hits"]]))[:6]
