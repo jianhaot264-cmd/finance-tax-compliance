@@ -5,6 +5,17 @@
    ============================================================================= */
 "use strict";
 
+/* G6：知识库全量只拉一次——三个模块共享同一个 Promise */
+function fetchKB() {
+  if (!window.__kbPromise) {
+    window.__kbPromise = fetch("/api/kb").then(r => r.json()).catch(e => {
+      window.__kbPromise = null; throw e;
+    });
+  }
+  return window.__kbPromise;
+}
+window.fetchKB = fetchKB;
+
 /* ---------------- 基础工具 ---------------- */
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1593,7 +1604,7 @@ async function init() {
     const [meta, examples, kb, concepts] = await Promise.all([
       fetch("/api/meta").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }),
       fetch("/api/examples").then(r => r.json()),
-      fetch("/api/kb").then(r => r.json()),
+      fetchKB(),
       fetch("/api/concepts").then(r => r.json()).catch(() => ({ concepts: [] })),
     ]);
     S.meta = meta; S.examples = examples; S.kb = kb;

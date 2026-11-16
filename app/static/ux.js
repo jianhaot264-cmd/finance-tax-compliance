@@ -277,7 +277,7 @@
       const [c, s, k] = await Promise.all([
         fetch("/api/concepts").then(r => r.json()),
         fetch("/api/scenarios").then(r => r.json()),
-        fetch("/api/kb").then(r => r.json()),
+        fetchKB(),
       ]);
       UX.concepts = (c.concepts || []).filter(x => !/元概念/.test(x.category || ""));
       UX.scenarios = s.scenarios || [];

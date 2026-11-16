@@ -252,7 +252,7 @@ def meta_payload():
     for e in KB["entries"]:
         cats[e["category"]] = cats.get(e["category"], 0) + 1
         statuses[e["status"]] = statuses.get(e["status"], 0) + 1
-    return {"app": "财税合规智能体", "kb_version": KB["kb_version"],
+    return {"app": "财税合规问答系统", "kb_version": KB["kb_version"],
             "verified_at": KB["verified_at"], "entries": len(KB["entries"]),
             "rules": len([r for r in RULES if r.get("q")]),
             "files": len(KB["files"]), "categories": cats, "status_counts": statuses,
@@ -555,7 +555,7 @@ RULES = [
     },
     # ---------- v2：中小企业与民营经济 ----------
     {
-        "id": "sme-type", "kw": ["中小企业划型", "划型标准", "中型企业", "小型企业", "微型企业", "小微标准", "中小企业和小微", "有什么区别", "区别"],
+        "id": "sme-type", "kw": ["中小企业划型", "划型标准", "中型企业", "小型企业", "微型企业", "小微标准", "中小企业和小微", ],
         "role": "lead", "risk": "low",
         "q": "中小企业怎么划型？我算小微吗？",
         "conclusion": "按《中小企业划型标准规定》（工信部联企业〔2011〕300 号）分为中型、小型、微型三类，指标为从业人员、营业收入、资产总额，分行业执行。但税务上还有两个独立口径：**小型微利企业**（所得税：所得≤300 万、从业≤300 人、资产≤5000 万）和**小规模纳税人**（增值税：年销售额≤500 万），三者不能混用。",
@@ -759,6 +759,7 @@ RULES = [
     },
     {
         "id": "treaty-benefit", "kw": ["税收协定", "协定待遇", "预提所得税", "受益所有人", "非居民企业", "股息预提", "特许权使用费"],
+        "must": ["享受", "优惠", "税率", "待遇", "股息", "所得", "预提", "受益所有人"],
         "role": "tax-filing-specialist", "risk": "mid",
         "q": "境外公司取得境内股息，能按税收协定享受优惠税率吗？",
         "conclusion": "可能，但须同时满足三个条件：对方为协定缔约方税收居民、属于所得实际受益所有人、所得类型在协定覆盖范围内。符合条件的按「自行判断、申报享受、相关资料留存备查」办理，否则按法定 10% 税率源泉扣缴。",
@@ -1250,7 +1251,7 @@ RULES = [
         "refs": ["20-20.16", "05-5.6", "06-2"],
     },
     {
-        "id": "concept-input-transfer", "kw": ["不得抵扣", "进项转出", "有什么区别", "已抵扣", "非正常损失"],
+        "id": "concept-input-transfer", "kw": ["不得抵扣", "进项转出", "已抵扣", "非正常损失"],
         "must": ["进项"],
         "role": "tax-filing-specialist", "risk": "low",
         "q": "进项税额不得抵扣和进项税额转出有什么区别？",
@@ -1857,7 +1858,7 @@ def entry_summary(eid):
     e = ENTRY_MAP[eid]
     core = e["fields"].get("核心条款", "")
     comp = e["fields"].get("合规要点", "")
-    snippet = (comp or core or e["body_md"])[:120]
+    snippet = (comp or core or (e["fields"].get("定义") if isinstance(e.get("fields"), dict) else "") or e["body_md"])[:120]
     return {"id": eid, "title": e["title"], "no": e["no"], "category": e["category"],
             "status": e["status"], "snippet": snippet}
 
@@ -2558,7 +2559,23 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def _send(self, code, ctype, payload: bytes):
+    def _send(self, code, ctype, payload: bytes, gzip_ok=False):
+        # G6：大体积不可变 JSON 启用 gzip（2.76MB → 约 300KB），客户端自动解压
+        if gzip_ok and len(payload) > 32768 and "gzip" in self.headers.get("Accept-Encoding", ""):
+            import gzip
+            payload = gzip.compress(payload, compresslevel=6)
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "public, max-age=60")
+            self.send_header("Vary", "Accept-Encoding")
+            self.end_headers()
+            try:
+                self.wfile.write(payload)
+            except BrokenPipeError:
+                pass
+            return
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(payload)))
@@ -2571,6 +2588,33 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json(self, obj, code=200):
         self._send(code, "application/json; charset=utf-8", json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+
+    MAX_BODY = 1024 * 1024  # P2/G7：1MB 请求体上限
+
+    def _read_body_json(self):
+        """统一请求体解析：体积上限 + 400 通用错误（不回传解析器原文）。"""
+        try:
+            length = int(self.headers.get("Content-Length", 0) or 0)
+        except ValueError:
+            return None, "invalid Content-Length"
+        if length > self.MAX_BODY:
+            return None, "request body too large (max 1MB)"
+        if length < 0:
+            return None, "invalid Content-Length"
+        try:
+            raw = self.rfile.read(length) if length else b"{}"
+            data = json.loads(raw.decode("utf-8") or "{}")
+        except (ValueError, UnicodeDecodeError):
+            return None, "invalid JSON body"
+        if not isinstance(data, dict):
+            return None, "JSON body must be an object"
+        return data, None
+
+    def do_OPTIONS(self):
+        self._send(204, "text/plain; charset=utf-8", b"")
+
+    def do_HEAD(self):
+        self._send(200, "text/plain; charset=utf-8", b"")
 
     def _static(self, name):
         path = os.path.normpath(os.path.join(STATIC, name))
@@ -2593,7 +2637,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/examples":
             self._json(examples_payload())
         elif path == "/api/kb":
-            self._json(KB)
+            # G6：大 JSON 走 gzip + 短缓存
+            self._send(200, "application/json; charset=utf-8",
+                       json.dumps(KB, ensure_ascii=False).encode("utf-8"), gzip_ok=True)
         elif path == "/api/business-cases":
             q = (parse_qs(parsed.query).get("q", [""])[0] or "").strip()
             self._json(RETRIEVER.retrieve_business_cases(q, topk=50))
@@ -2655,7 +2701,9 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/reconcile":
             try:
                 length = int(self.headers.get("Content-Length", 0))
-                body = json.loads(self.rfile.read(length) or b"{}") if length else {}
+                body, _err = self._read_body_json()
+                if _err:
+                    self._json({"error": _err}, 400); return
                 from reconcile import reconcile as _rc, render_report as _rr
                 res = _rc(body.get("invoices") or [], body.get("bank") or [],
                           body.get("contracts") or [])
@@ -2676,7 +2724,9 @@ class Handler(BaseHTTPRequestHandler):
                 body = {}
                 length = int(self.headers.get("Content-Length", 0))
                 if length:
-                    body = json.loads(self.rfile.read(length) or b"{}")
+                    body, _err = self._read_body_json()
+                if _err:
+                    self._json({"error": _err}, 400); return
                 out = _gen(body.get("enterprise_type", "一般纳税人"),
                            body.get("tax_types") or None,
                            body.get("region", "全国"))
@@ -2687,7 +2737,9 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/trust-check":
             try:
                 length = int(self.headers.get("Content-Length", 0))
-                body = json.loads(self.rfile.read(length) or b"{}") if length else {}
+                body, _err = self._read_body_json()
+                if _err:
+                    self._json({"error": _err}, 400); return
                 text = str(body.get("text") or "")
                 refs = body.get("refs") or []
                 cited = [ENTRY_MAP[r] for r in refs if r in ENTRY_MAP]
@@ -2702,7 +2754,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get("Content-Length", 0))
-            payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+            payload, _err = self._read_body_json()
+            if _err:
+                self._json({"error": _err}, 400); return
             q = (payload.get("q") or "").strip()
             mode = (payload.get("mode") or "standard").strip()
             if mode not in ("standard", "deep"):

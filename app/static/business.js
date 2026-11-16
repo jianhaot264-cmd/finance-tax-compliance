@@ -86,7 +86,7 @@
   async function lawIndex() {
     if (LAW_INDEX) return LAW_INDEX;
     try {
-      var d = await fetch("/api/kb", { cache: "force-cache" }).then((r) => r.json());
+      var d = await fetchKB();
       LAW_INDEX = Array.isArray(d.entries) ? d.entries : [];
     } catch (e) { LAW_INDEX = []; }
     return LAW_INDEX;
