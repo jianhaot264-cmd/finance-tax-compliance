@@ -20,7 +20,17 @@ from . import CalcResult, _basis, money
 
 D = Decimal
 
-# 综合所得年度税率表（七级，月度/年度换算用）
+# 综合所得年度税率表（七级，累计预扣法专用——法定附表，速算扣除数为年度值）
+BRACKET_ANNUAL = [
+    (D("36000"), D("0.03"), D("0")),
+    (D("144000"), D("0.10"), D("2520")),
+    (D("300000"), D("0.20"), D("16920")),
+    (D("420000"), D("0.25"), D("31920")),
+    (D("660000"), D("0.30"), D("52920")),
+    (D("960000"), D("0.35"), D("85920")),
+    (None, D("0.45"), D("181920")),
+]
+# 月度换算/年终奖换算表（仅用于奖金÷12查表，不得用于累计预扣）
 BRACKET_MONTHLY = [
     (D("3000"), D("0.03"), D("0")),
     (D("12000"), D("0.10"), D("210")),
@@ -100,7 +110,9 @@ def iit_comprehensive(salary, months_paid=1, social_insurance=0,
                      "本公式为工资薪金累计预扣法；劳务报酬/稿酬/特许权使用费另有预扣率"],
             params={"salary": str(salary), "months_paid": mp},
         )
-    rate, quick = _bracket(taxable, BRACKET_MONTHLY)
+    # P0-B：综合所得累计预扣必须用「年度税率表」（法定七级），
+    # 原实现误用月度表，24 万累计被套 45% 档得到 65,840（应为 19,080）。
+    rate, quick = _bracket(taxable, BRACKET_ANNUAL)
     tax = money(taxable * rate - quick)
     if tax < 0:
         tax = D(0)
@@ -109,15 +121,20 @@ def iit_comprehensive(salary, months_paid=1, social_insurance=0,
                   "expr": f"{taxable} × {rate} − {quick}", "value": tax})
     return CalcResult(
         "iit.comprehensive", tax,
-        formula=f"（{salary} − {cum_threshold} − {si} − {sd}）× {rate * 100}% − {quick} = {tax}",
+        formula=f"（{salary} − {cum_threshold} − {si} − {sd}）× {rate * 100}% − {quick} = {tax}"
+                f"（累计预扣法 · 年度税率表）",
         steps=steps,
         basis=[BASIS_LAW, BASIS_PREPAY],
-        caveats=["累计预扣法下本期应预缴 = 累计应预缴 − 累计已预缴（本工具默认已预缴 0）",
+        caveats=["口径：累计预扣法（国家税务总局公告 2018 年第 61 号）+ 综合所得年度税率表；"
+                 "本结果为累计应预缴，本期应预缴 = 累计应预缴 − 累计已预缴（本工具按已预缴 0 处理）",
+                 "月度税率表仅用于全年一次性奖金换算，不能用于累计预扣；"
+                 "三者口径不同：年度综合所得应纳税额 / 累计预扣 / 全年平均月税",
                  "专项附加扣除标准：婴幼儿照护/子女教育 2000 元/月/孩、赡养老人 3000 元/月、"
                  "住房贷款利息 1000 元/月、住房租金 1500 元/月（以主要工作城市为准）",
                  "年度终了后 3 月 1 日至 6 月 30 日办理汇算清缴，多退少补"],
         params={"salary": str(salary), "months_paid": mp, "social_insurance": str(si),
-                "special_deduction": str(sd), "threshold": threshold},
+                "special_deduction": str(sd), "threshold": threshold,
+                "口径": "累计预扣（年度税率表）"},
     )
 
 
