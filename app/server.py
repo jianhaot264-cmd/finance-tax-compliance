@@ -32,6 +32,15 @@ except Exception:
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(BASE, "static")
+
+# 桌面入口若从交付包（finance-tax-compliance-local）启动本文件，
+# 静态资源与 kb.json 以交付包为准（与工作区同源，仅旧/冗余文件更少）。
+_PKG_APP = os.path.join(os.path.dirname(BASE), "app")
+if os.path.basename(os.path.dirname(BASE)) == "finance-tax-compliance-local" and os.path.isdir(_PKG_APP):
+    if os.path.isfile(os.path.join(_PKG_APP, "kb.json")):
+        BASE = _PKG_APP
+        STATIC = os.path.join(BASE, "static")
+
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8777
 
 # ---------------------------------------------------------------- load kb
