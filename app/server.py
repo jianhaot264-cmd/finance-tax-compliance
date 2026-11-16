@@ -2106,8 +2106,55 @@ def provenance_block(refs, mode=""):
             ]}
 
 
-def build_calc_answer(cr):
-    """把确定性计算结果包装成标准回答结构（P0 红线：LLM 不产出数值）。"""
+def _calc_trust_check(cr, question=""):
+    """P0-A：计算答案纳入 trust（或等价校验）——法条时效/草案/废止硬闸。
+    只把 basis 指向的法规条目作为引用，避免把算式数字当生成文本做 grounding。"""
+    try:
+        cited = []
+        for b in (cr.get("basis") or []):
+            name = str(b.get("name") or "").strip("《》")
+            if not name:
+                continue
+            for e in KB["entries"]:
+                title = str(e.get("title") or "")
+                if name in title or title in name:
+                    cited.append(e)
+                    break
+        text = "；".join(str(b.get("name") or "") for b in (cr.get("basis") or []))
+        r = trust.trust_report(question or "", text, cited, KB["entries"], mode="calc")
+        return {"gate": r.get("gate"), "trust_score": r.get("trust_score"),
+                "warnings": r.get("warnings", []), "cited": [e["id"] for e in cited]}
+    except Exception as exc:
+        return {"gate": "warn", "trust_score": None,
+                "warnings": [f"计算依据可信度校验失败：{exc}"], "cited": []}
+
+
+def build_calc_answer(cr, question=""):
+    """把确定性计算结果包装成标准回答结构（P0 红线：LLM 不产出数值）。
+
+    P0-A：缺关键条件 → need_params（不给出数值，列出缺项）；
+    有假设 → 展示"本次输入/假设/口径"，confidence < 1.0，risk 升级；
+    所有计算答案走 trust 校验。
+    """
+    if not cr.get("ok", True):
+        missing = cr.get("missing") or []
+        inputs = cr.get("params") or {}
+        return {
+            "role": ROLES["tax-filing-specialist"], "routed": "tax-filing-specialist",
+            "risk": "low", "mode": "need_params", "matched_q": "", "refs": [],
+            "confidence": 0.0, "abstain": True, "calc": cr,
+            "sections": [
+                {"type": "conclusion",
+                 "text": "缺少必要信息，暂不给出税额——补齐后本地确定性引擎才能计算，"
+                         "不会用有利默认值代替。"},
+                {"type": "tips", "title": "需要补充", "items":
+                    [f"· {m}" for m in missing] or ["请补充完整参数"]},
+                {"type": "tips", "title": "本次已提供", "items":
+                    [f"{k}：{v}" for k, v in inputs.items()] or ["（无）"]},
+                {"type": "escalate",
+                 "text": "🧮 计算只走本地确定性引擎；缺条件时宁可追问，不猜测、不默认优惠。"},
+            ],
+        }
     steps_html = cr.get("steps") or []
     items = [f"{st.get('label','')}: {st.get('expr','')} = {st.get('value','')}"
              for st in steps_html]
@@ -2140,6 +2187,18 @@ def build_calc_answer(cr):
         ans["sections"].append({"type": "retrieval", "title": "分步算式", "items": items})
     if caveats:
         ans["sections"].append({"type": "tips", "title": "适用条件与限制", "items": caveats})
+    # P0-A：本次输入 / 假设 / 口径，用户必须看见引擎采纳了什么
+    inputs = [f"{k}：{v}" for k, v in (cr.get("params") or {}).items()]
+    assumptions = [f"假设：{a}" for a in (cr.get("assumptions") or [])]
+    if inputs:
+        ans["sections"].append({"type": "tips", "title": "本次输入", "items": inputs})
+    if assumptions:
+        ans["sections"].append({"type": "tips", "title": "本次假设（非用户提供）", "items": assumptions})
+    tcheck = _calc_trust_check(cr, question)
+    ans["trust"] = tcheck
+    ans["refs"] = tcheck.get("cited") or []
+    if tcheck.get("warnings"):
+        ans["sections"].append({"type": "tips", "title": "可信度校验", "items": tcheck["warnings"]})
     ans["sections"].append({
         "type": "tips", "title": "溯源四要素",
         "items": [
@@ -2154,7 +2213,10 @@ def build_calc_answer(cr):
         "text": "🧮 本结果由本地确定性计算引擎产出（禁止大模型算税）。"
                 "实际申报前请核对适用条件与属地口径；本工具仅用于辅助合规自查，不构成专业税务/法律意见。",
     })
-    ans["confidence"] = 1.0
+    # P0-A：有假设 / 依据可信度告警时，risk 与 confidence 不得维持满格 low/1.0
+    ans["confidence"] = cr.get("confidence", 1.0)
+    if tcheck.get("gate") == "block" or assumptions:
+        ans["risk"] = "high" if tcheck.get("gate") == "block" else "medium"
     ans["abstain"] = False
     return ans
 
@@ -2200,9 +2262,15 @@ def ask_local(q, mode="standard"):
         cr = tax_calc_run(q)
     except Exception:
         cr = None
-    if cr is not None and getattr(cr, "get", lambda k, d=None: d)("ok", True):
-        return build_calc_answer(cr)
+    if cr is not None:
+        if cr.get("ok"):
+            return build_calc_answer(cr, q)
+        # P0-A：缺关键条件的计算题必须走 need_params 追问，
+        # 不能掉进后续"检索兜底"变成 risk=low 的无数值列表。
+        if cr.get("missing"):
+            return build_calc_answer(cr, q)
     # ---- 意图不明 → 选项式澄清追问（不泛泛作答）；精确命中精编问句的直接走规则 ----
+    # P0-A：计算引擎已识别为计算类但参数不足的题，上面已返回；其余按原逻辑。
     clarify = None if any(r.get("q") == q for r in RULES) else detect_clarify(q)
     if clarify:
         return {

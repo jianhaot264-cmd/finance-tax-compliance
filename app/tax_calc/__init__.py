@@ -43,7 +43,8 @@ class CalcResult(dict):
     """计算结果（dict 子类，便于 JSON 序列化）。"""
 
     def __init__(self, kind, value, formula, steps, basis, caveats=None,
-                 params=None, ok=True, error=""):
+                 params=None, ok=True, error="", assumptions=None, missing=None,
+                 confidence=None):
         super().__init__(
             kind=kind, ok=ok, error=error,
             value=str(money(value)) if ok else None,
@@ -53,13 +54,18 @@ class CalcResult(dict):
             basis=basis,
             caveats=caveats or [],
             params=params or {},
+            # P0-A：本次采纳的假设 / 缺失的必要参数 / 置信度（有假设不得为 1.0）
+            assumptions=assumptions or [],
+            missing=missing or [],
+            confidence=confidence,
             snapshot=SNAPSHOT,
             engine="tax_calc/1.0",
         )
 
     @classmethod
-    def fail(cls, kind, error, params=None):
-        return cls(kind, Decimal(0), "", [], [], ok=False, error=error, params=params)
+    def fail(cls, kind, error, params=None, missing=None):
+        return cls(kind, Decimal(0), "", [], [], ok=False, error=error, params=params,
+                   missing=missing or [])
 
 
 def _basis(name, article="", effective="", region="全国"):

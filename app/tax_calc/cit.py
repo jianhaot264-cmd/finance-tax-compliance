@@ -51,6 +51,8 @@ def cit_quarterly(profit, is_small=True, employees=0, assets=0):
     assets      资产总额（元，季度平均）
     """
     profit = D(str(profit))
+    employees = int(employees)
+    assets = D(str(assets))
     if profit < 0:
         return CalcResult("cit.quarterly", D(0),
                           formula=f"累计利润 {profit} ≤ 0，本期不预缴",

@@ -718,6 +718,7 @@ async function sendLocal(q, opts = {}) {
       payload: { kind: "structured", answer: data.answer, disclaimer: data.disclaimer,
         role: data.answer.role, routed: data.answer.routed, risk: data.answer.risk,
         mode: data.answer.mode === "calc" ? "确定性计算引擎"
+             : data.answer.mode === "need_params" ? "待补充计算条件"
              : data.answer.mode === "clarify" ? "意图澄清"
              : data.answer.mode === "rule" ? "精编答案库" : "知识库检索" },
     });
