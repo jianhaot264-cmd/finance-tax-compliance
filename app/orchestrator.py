@@ -74,6 +74,21 @@ def verify_citations(answer_text, refs, retrieved_ids, entry_map, retrieved, mod
         if re.search(pat, text) and not re.search(r"未获官方确认|未确认|不得按|须属地确认|未闭环", text):
             warnings.append(f"触及阻断项但未提示限制：{msg}")
 
+    # P1（2026-11-16）：引用-检索对齐标记。不是风险提示，是可解释性数据：
+    # 规则库 refs 为预先核定依据（mode=rule 本就不依赖检索命中），
+    # 非规则模式下引用未进 Top-K 的比例过高时提示检索通道与引用通道错位。
+    aligned = [r for r in (refs or []) if r in hit_set]
+    alignment = {
+        "aligned": len(aligned),
+        "total": len(refs or []),
+        "ratio": round(len(aligned) / max(1, len(refs or [])), 3),
+        "misaligned": [r for r in (refs or []) if r not in hit_set][:6],
+    }
+    if mode != "rule" and (refs or []) and alignment["ratio"] < 0.5:
+        warnings.append(
+            f"本轮引用仅 {alignment['aligned']}/{alignment['total']} 出现在检索结果中，"
+            f"回答与检索通道存在错位，建议重新提问或查看条目原文")
+
     # 去重保序
     warnings = list(dict.fromkeys(warnings))
     return {
@@ -81,6 +96,7 @@ def verify_citations(answer_text, refs, retrieved_ids, entry_map, retrieved, mod
         "invalid_refs": invalid,
         "law_refs": len(laws),
         "article_refs": len(articles),
+        "citation_alignment": alignment,
         "warnings": warnings,
         "ok": not invalid and not any("不得" in w or "悬空" in w for w in warnings),
         "retrieved_ids": retrieved_ids[:10],

@@ -596,7 +596,9 @@ function isVagueQuestion(q) {
   if (!text || text.length > 60) return false;
   const SPECIFIC = /增值税|企业所得税|个人所得税|个税|印花税|契税|消费|社保|公积金|残保|发票|年终奖|工资|小微|小规模|一般纳税人|个体|汇算|申报|退税|滞纳金|复议|注销/;
   const VAGUE = /^(怎么|如何|怎样|咋)(缴|交|报|弄|搞|做|办)|^(有什么|有哪些)(优惠|政策|补贴|好处)|^(要交多少|多少钱|合规吗|合法吗|怎么办|注意什么|需要注意什么)|^(我是|我是做).{0,8}(要交|怎么交|有什么)|^交(什么|哪些)税$/;
-  if (text.length <= 24 && !SPECIFIC.test(text) && VAGUE.test(text)) return true;
+  const VAGUE_SUFFIX = /[\u4e00-\u9fa5]{0,6}(怎么办|咋办|怎么弄|怎么搞|怎么处理)$/;
+  if (text.length <= 24 && !SPECIFIC.test(text) &&
+      (VAGUE.test(text) || (text.length <= 10 && VAGUE_SUFFIX.test(text)))) return true;
   const ENTITY = /小规模|一般纳税人|小微企业|小型微利|个体工商户|个体户|个人独资|合伙企业|灵活就业|自由职业|员工|个人(?!所得税)/;
   const COMPUTE = /要交多少|缴多少|交多少|怎么算|怎么缴|怎么交|税率(是)?多少|按多少|应纳税额|税负/;
   const TAX = /增值税|企业所得税|个人所得税|个税|印花税|契税|消费税|附加税|社保|公积金|残保|发票|年终奖|工资|经营所得/;

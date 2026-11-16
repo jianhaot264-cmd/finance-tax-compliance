@@ -1737,6 +1737,10 @@ VAGUE_Q_RE = re.compile(
     r"^(要交多少|多少钱|合规吗|合法吗|怎么办|注意什么|需要注意什么)|"
     r"^(我是|我是做).{0,8}(要交|怎么交|有什么)|"
     r"^交(什么|哪些)税$")
+# P1（2026-11-16）：后缀式模糊问句（"税怎么办"类）只对短问句生效。
+# 长问句以"怎么处理"结尾但含实质税务内容的（如"兼营不同税率未分别核算怎么处理"）
+# 必须走正常回答，否则会误伤真实问题（eval X018 回归教训）。
+VAGUE_SUFFIX_RE = re.compile(r"[\u4e00-\u9fa5]{0,6}(怎么办|咋办|怎么弄|怎么搞|怎么处理)$")
 
 
 def analyze_intent(q):
@@ -1767,7 +1771,8 @@ def detect_clarify(q):
         SPECIFIC = re.compile(
             r"增值税|企业所得税|个人所得税|个税|印花税|契税|消费|社保|公积金|残保|发票|"
             r"年终奖|工资|小微|小规模|一般纳税人|个体|汇算|申报|退税|滞纳金|复议|注销")
-        if not SPECIFIC.search(text) and VAGUE_Q_RE.search(text):
+        if not SPECIFIC.search(text) and (
+                VAGUE_Q_RE.search(text) or (len(text) <= 10 and VAGUE_SUFFIX_RE.search(text))):
             kind = "incentive" if ACTION_INCENTIVE_RE.search(text) else (
                 "compliance" if ACTION_COMPLIANCE_RE.search(text) else "tax")
             return {
@@ -2578,6 +2583,20 @@ def _setup_logging():
 
 def main():
     _setup_logging()
+    # P1（2026-11-16）单实例保护：Windows 下 SO_REUSEADDR 语义宽松，
+    # ThreadingHTTPServer 允许同端口重复绑定——多个旧进程并存时会出现
+    # 「改了代码却一直看到旧行为」。启动前先探测健康端点，已有实例则退出。
+    if PORT == 8777:
+        try:
+            import urllib.request as _u
+            with _u.urlopen("http://127.0.0.1:8777/api/health", timeout=1) as _resp:
+                if _resp.status == 200:
+                    print("[error] 端口 8777 已有本服务实例在运行（健康检查通过）。")
+                    print("[hint]  请勿重复启动；若需强制重启，先结束旧进程："
+                          "netstat -ano | findstr :8777 后 taskkill /PID <pid> /F")
+                    sys.exit(3)
+        except Exception:
+            pass  # 无实例或不可达 → 继续启动
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError as ex:

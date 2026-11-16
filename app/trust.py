@@ -330,11 +330,18 @@ def conflict_scan(cited_entries: list[dict]) -> list[dict]:
                                f"须核对是否为修订版本",
                     })
             # 层级冲突：数字口径可能不同（百分比集合不一致）
+            # P1（2026-11-16）：加同主题守卫——排除「订正/现行/延续」等元词后，
+            # 两条目标题至少 4 个共同实词汉字才比较口径。此前把「教育经费 8%」
+            # 与「广宣费 15%/30%」这类不同扣除项的并列引用误报为口径冲突。
+            _META_CHARS = set("订正现行优惠延续到期汇总动态预警速查解读定论判定规则核验闭环跟踪文号看板")
+            ta_c = set(re.sub(r"[^\u4e00-\u9fa5]", "", a.get("title", ""))) - _META_CHARS
+            tb_c = set(re.sub(r"[^\u4e00-\u9fa5]", "", b.get("title", ""))) - _META_CHARS
+            topical = len(ta_c & tb_c) >= 4
             pa = set(extract_claims(_entry_text_blob(a))["percentages"])
             pb = set(extract_claims(_entry_text_blob(b))["percentages"])
             ra, _ = authority_rank(a)
             rb, _ = authority_rank(b)
-            if pa and pb and not (pa & pb) and abs(ra - rb) >= 2 and (ra <= 3 or rb <= 3):
+            if pa and pb and topical and not (pa & pb) and abs(ra - rb) >= 2 and (ra <= 3 or rb <= 3):
                 warnings.append({
                     "type": "rate_divergence",
                     "entries": [a["id"], b["id"]],
@@ -482,10 +489,12 @@ def trust_report(q: str, answer_text: str, cited_entries: list[dict],
     trust_score = round(0.40 * g_score + 0.25 * t_score + 0.20 * a_score + 0.15 * c_score, 3)
 
     # ---- gate ----
+    # P1（2026-11-16）warn 分级修复：B1/B2 层引用不再单独触发 warn（该提示已由
+    # verify 阶段「B1/B2 参考层」文案覆盖，避免正确回答普遍 warn 造成警示疲劳）。
+    # warn 仅保留真实风险：到期、核验过期、grounding 覆盖率偏低、条目间冲突。
     if expired or ungrounded or any(c["type"] == "status_conflict" for c in conflicts):
         gate = "block"
-    elif (expiring or stale or grounding["coverage"] < 0.85 or conflicts
-          or authority["tier_mix"].get("B1", 0) + authority["tier_mix"].get("B2", 0) > 0):
+    elif (expiring or stale or grounding["coverage"] < 0.85 or conflicts):
         gate = "warn"
     else:
         gate = "allow"
