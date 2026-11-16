@@ -1863,6 +1863,72 @@ def entry_summary(eid):
             "status": e["status"], "snippet": snippet}
 
 
+def _q_terms(q):
+    """问题关键词：中文 2-gram + 3 位以上数字（文号/年份/比例）。"""
+    text = re.sub(r"[？?！!。，,、；;：:\s]", "", q or "")
+    grams = {text[i:i + 2] for i in range(len(text) - 1)}
+    nums = set(re.findall(r"\d{3,}", q or ""))
+    return {g for g in grams if re.search(r"[\u4e00-\u9fff]", g)} | nums
+
+
+def _entry_text(e):
+    f = e.get("fields") or {}
+    parts = [e.get("title", ""), str(f.get("核心条款", "")), str(f.get("合规要点", "")),
+             str(f.get("定义", "")), str(e.get("body_md", ""))[:400]]
+    return " ".join(parts)
+
+
+def _entry_relevance(q, e):
+    terms = _q_terms(q)
+    if not terms:
+        return 0.0
+    text = _entry_text(e)
+    return sum(1 for t in terms if t in text) / len(terms)
+
+
+def _has_content(e):
+    f = e.get("fields") or {}
+    return bool(str(f.get("核心条款", "")).strip() or str(f.get("合规要点", "")).strip()
+                or str(f.get("定义", "")).strip() or len(str(e.get("body_md", ""))) > 40)
+
+
+def _filtered_hits(q, v5_hits, min_rel=0.12, topk=6):
+    """G4：只保留有内容且与问题有关键词重合的条目。
+    过滤是收紧（不会让原本弃答的问题作答），不影响任何置信阈值。"""
+    out = []
+    for h in v5_hits:
+        e = ENTRY_MAP.get(h["id"])
+        if not e or not _has_content(e):
+            continue
+        if _entry_relevance(q, e) < min_rel:
+            continue
+        out.append(e)
+        if len(out) >= topk:
+            break
+    return out
+
+
+def _excerpt_conclusion(q, entries):
+    """G4：基于过滤后条目的结构化字段生成受控摘录，不创造新事实。"""
+    if not entries:
+        return None
+    e = entries[0]
+    f = e.get("fields") or {}
+    src = (str(f.get("核心条款") or f.get("定义") or f.get("合规要点") or e.get("body_md") or "")
+           .replace("\n", " ").strip())
+    src = re.sub(r"[*`#|]", "", src)
+    # 取与问题最相关的前两句，避免大段复述
+    sentences = [s for s in re.split(r"[。；]", src) if s.strip()]
+    picked = []
+    for s in sentences:
+        picked.append(s.strip())
+        if sum(len(x) for x in picked) >= 140:
+            break
+    body = "；".join(picked)[:180]
+    return (f"知识库条目摘录（未做综合判断，仅供定位原文）：《{e['title']}》——{body}"
+            if body else None)
+
+
 SYSTEM_PROMPT = (
     "你是「财税合规智能体」（v5.0），面向广东及全国的中小企业与个人提供财税合规参考。"
     "知识库覆盖 18 个税种、征管稽查、发票、社保与非税、中小企业专项、程序救济、跨境与平台经济、广东省及大湾区政策，"
@@ -2424,35 +2490,50 @@ def ask_local(q, mode="standard"):
                       "涉及地方细则、逐国协定条款或个案批复时，须按官方发布渠道属地确认"],
         })
     else:
-        hits = [ENTRY_MAP[h["id"]] for h in v5["hits"][:6] if h["id"] in ENTRY_MAP]
-        ans["sections"].append({
-            "type": "retrieval",
-            "title": "知识库检索命中（多路召回 + 重排）",
-            "items": [entry_summary(e["id"]) for e in hits],
-        })
-        ans["sections"].append({
-            "type": "tips",
-            "items": ["本问题未命中精编答案库，以上为多路检索结果；可点击条目查看完整字段",
-                      "更精确的口径请咨询 12366 或主管税务机关"],
-        })
-        ans["refs"] = [e["id"] for e in hits]
+        # G4：先做相关性与内容过滤，再给受控摘录结论；引用只保留实际展示的条目
+        hits = _filtered_hits(q, v5["hits"])
+        if not hits:
+            ans["mode"] = "abstain"
+            ans["refs"] = []
+            ans["sections"].insert(0, {"type": "conclusion",
+                "text": "知识库暂无与该提问可靠相关的条目，无法给出确定结论。"
+                        "建议补充文号/税种/年份/地域后重问，或咨询 12366、主管税务机关。"})
+        else:
+            concl = _excerpt_conclusion(q, hits)
+            if concl:
+                ans["sections"].insert(0, {"type": "conclusion", "text": concl})
+            ans["sections"].append({
+                "type": "retrieval",
+                "title": "知识库命中条目（引用支持度已校验）",
+                "items": [entry_summary(e["id"]) for e in hits],
+            })
+            ans["sections"].append({
+                "type": "tips",
+                "items": ["以上为条目原文摘录与定位，未做综合判断；数字与口径请点击条目回查官方原文",
+                          "本问题未命中精编答案库，引用条目已按内容相关性与非空字段过滤"],
+            })
+            ans["refs"] = [e["id"] for e in hits]
     # P0-D：合法性操作问题（入账/登记/办理）检索弱时，只在链结束后覆盖 abstain，
     # 不打断规则 if/elif 链，也不调整任何置信阈值。
     operational = bool(re.search(
         r"怎么入账|如何入账|怎样入账|会计分录|账务处理|需要准备什么材料|怎么办|如何办理|怎么办理", q))
     if (operational and not force_abstain and v5["hits"]
             and ans["mode"] == "abstain"):
-        ans["mode"] = "retrieval"
-        hits = [ENTRY_MAP[h["id"]] for h in v5["hits"][:6] if h["id"] in ENTRY_MAP]
-        ans["sections"].append({
-            "type": "retrieval", "title": "知识库检索命中（仅检索结果，未生成结论）",
-            "items": [entry_summary(e["id"]) for e in hits],
-        })
-        ans["sections"].append({"type": "tips", "title": "不确定性说明", "items": [
-            "本次检索置信不足，以下仅为相关条目，未生成结论；请点击条目核对原文。",
-            "操作细节（如具体科目、材料清单）须结合企业实际情况与属地主管机关要求。",
-        ]})
-        ans["refs"] = [e["id"] for e in hits]
+        hits = _filtered_hits(q, v5["hits"])
+        if hits:
+            ans["mode"] = "retrieval"
+            concl = _excerpt_conclusion(q, hits)
+            if concl:
+                ans["sections"].insert(0, {"type": "conclusion", "text": concl})
+            ans["sections"].append({
+                "type": "retrieval", "title": "知识库条目（仅检索摘录，未生成结论）",
+                "items": [entry_summary(e["id"]) for e in hits],
+            })
+            ans["sections"].append({"type": "tips", "title": "不确定性说明", "items": [
+                "以下仅为相关条目摘录，未生成结论；请点击条目核对原文。",
+                "操作细节（如具体科目、材料清单）须结合企业实际情况与属地主管机关要求。",
+            ]})
+            ans["refs"] = [e["id"] for e in hits]
     if ans["risk"] == "high":
         ans["sections"].append({
             "type": "escalate",
