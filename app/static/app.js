@@ -1,5 +1,5 @@
 /* =============================================================================
-   app.js — 财税合规智能体 v3 前端
+   app.js — 财税合规问答系统 v3 前端
    云端 LLM 流式（WorkBuddy Cloud SDK）+ 本地检索兜底 + 多会话 + 全局搜索
    零框架 / 零第三方依赖（SDK 由 index.html 引入）
    ============================================================================= */
@@ -434,6 +434,61 @@ function renderStructured(a, disclaimer, container) {
 }
 function bindRefs(root) {
   root.querySelectorAll(".ref-chip").forEach(ch => ch.addEventListener("click", () => openDetail(ch.dataset.ref)));
+}
+
+/* 正文内查找：高亮命中词，回车跳到下一条 */
+const FIND_STATE = { hits: [], idx: -1 };
+function clearFind() {
+  FIND_STATE.hits = []; FIND_STATE.idx = -1;
+  document.querySelectorAll("#kb-detail mark.find-hit").forEach(m => {
+    m.replaceWith(document.createTextNode(m.textContent));
+  });
+}
+function runFind() {
+  const inp = $("#kb-find");
+  if (!inp) return;
+  const q = inp.value.trim();
+  clearFind();
+  if (!q) return;
+  const pane = $("#kb-detail");
+  const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT, {
+    acceptNode(n) {
+      if (!n.nodeValue.includes(q)) return NodeFilter.FILTER_REJECT;
+      const p = n.parentElement;
+      if (!p || /^(SCRIPT|STYLE|MARK)$/.test(p.tagName)) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(n => {
+    const frag = document.createDocumentFragment();
+    let rest = n.nodeValue;
+    while (rest.includes(q)) {
+      const i = rest.indexOf(q);
+      frag.appendChild(document.createTextNode(rest.slice(0, i)));
+      const mk = document.createElement("mark");
+      mk.className = "find-hit";
+      mk.textContent = q;
+      frag.appendChild(mk);
+      FIND_STATE.hits.push(mk);
+      rest = rest.slice(i + q.length);
+    }
+    frag.appendChild(document.createTextNode(rest));
+    n.parentNode.replaceChild(frag, n);
+  });
+  if (FIND_STATE.hits.length) {
+    FIND_STATE.idx = 0;
+    FIND_STATE.hits[0].classList.add("current");
+    FIND_STATE.hits[0].scrollIntoView({ block: "center" });
+  }
+}
+function findNext() {
+  if (!FIND_STATE.hits.length) return;
+  FIND_STATE.hits[FIND_STATE.idx].classList.remove("current");
+  FIND_STATE.idx = (FIND_STATE.idx + 1) % FIND_STATE.hits.length;
+  FIND_STATE.hits[FIND_STATE.idx].classList.add("current");
+  FIND_STATE.hits[FIND_STATE.idx].scrollIntoView({ block: "center" });
 }
 
 /* LLM 答案（含流式容器） */
@@ -1090,13 +1145,14 @@ function openDetail(id) {
   const related = S.kb.entries.filter(x => x.id !== id && x.category === e.category).slice(0, 6);
 
   let html = `<button class="detail-back" id="detail-back"><svg class="ico"><use href="#i-back"/></svg> 返回列表</button>
-    <div class="detail-top"><h2>${inlineMD(e.title)}</h2>
+    <div class="detail-head">
+      <div class="detail-top"><h2>${inlineMD(e.title)}</h2>
       <div class="detail-actions">
         <button id="detail-fav" class="${fav ? "on" : ""}" title="${fav ? "取消收藏" : "收藏"}"><svg class="ico"><use href="#i-star"/></svg></button>
         <button id="detail-copy" title="复制条目摘要"><svg class="ico"><use href="#i-copy"/></svg></button>
       </div></div>
     <div class="detail-sub"><span class="detail-crumb">${esc(e.category)}</span>
-      <span class="st ${statusClass(e.status)}">${esc(e.status)}</span></div>`;
+      <span class="st ${statusClass(e.status)}">${esc(e.status)}</span></div></div>`;
   if (Object.keys(e.fields).length) {
     html += `<table class="field-table">`;
     fieldOrder(e.fields).forEach(k => {
@@ -1132,6 +1188,7 @@ function openDetail(id) {
   </div>`;
   pane.innerHTML = html;
   pane.scrollTop = 0;
+  clearFind();
   $("#detail-fav").addEventListener("click", () => toggleFav(id));
   $("#detail-copy").addEventListener("click", async () => {
     const text = `${e.title}\n文号：${e.fields["文号"] || e.no || ""}\n发文机关：${e.fields["发文机关"] || ""}\n时效性：${e.status}\n核心条款：${plainMD(e.fields["核心条款"] || "")}\n合规要点：${plainMD(e.fields["合规要点"] || "")}`;
@@ -1411,6 +1468,17 @@ function bindEvents() {
     $("#kb-search").value = ""; $("#kb-search-clear").hidden = true; S.kbView.q = ""; renderKbList(); $("#kb-search").focus();
   });
   $("#kb-sort").addEventListener("change", e => { S.kbView.sort = e.target.value; renderKbList(); });
+  const kbFind = $("#kb-find");
+  if (kbFind) {
+    const doFind = debounce(runFind, 220);
+    kbFind.addEventListener("input", () => {
+      kbFind.value.trim() ? doFind() : clearFind();
+    });
+    kbFind.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); FIND_STATE.hits.length ? findNext() : runFind(); }
+      if (e.key === "Escape") { kbFind.value = ""; clearFind(); }
+    });
+  }
   $("#kb-fav-toggle").addEventListener("click", e => {
     S.kbView.fav = !S.kbView.fav;
     e.currentTarget.setAttribute("aria-pressed", S.kbView.fav ? "true" : "false");

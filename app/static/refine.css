@@ -540,3 +540,79 @@ button:not(:disabled) { cursor: pointer; }
 .field-table td:first-child { width: 118px; font-size: 12.5px; }
 .concept-detail .c-rel { margin-bottom: 14px; }
 .concept-detail .c-rel > b { margin-bottom: 7px; }
+
+/* ==========================================================================
+   法规库视图重构（2026-11-16）：工具栏整合 + 正文可检索 + 全高阅读
+   ========================================================================== */
+/* 工具栏：单行整合，避免"一大堆挤一起" */
+.kb-toolbar {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 24px;
+}
+.kb-toolbar .search-field { flex: 1 1 280px; min-width: 260px; }
+.kb-toolbar .filter-chips { flex: 2 1 420px; min-width: 0; }
+.kb-toolbar .filter-chips .filter-chip { min-height: 30px; }
+.kb-toolbar .kb-meta {
+  flex-basis: 100%;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  gap: 10px;
+}
+.kb-toolbar .kb-meta .result-count { margin-right: 0; font-weight: 600; color: var(--text-2); }
+
+/* 正文区：占满高度、独立平滑滚动、行宽可读 */
+.kb-detail {
+  padding: 22px 32px 80px;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+.kb-detail > * { max-width: 880px; }
+.kb-detail .detail-head {
+  position: sticky;
+  top: -22px;
+  z-index: 3;
+  background: var(--bg);
+  padding: 8px 0 12px;
+  margin: -8px 0 6px;
+  border-bottom: 1px solid var(--border);
+  max-width: none;
+}
+.kb-detail .detail-top { margin-bottom: 4px; }
+.kb-detail .detail-top h2 { font-size: 21px; }
+.kb-detail .detail-sub { margin-bottom: 4px; }
+
+/* 正文排版：正文字号加大、行高拉开、字段表更透气 */
+.kb-detail .md-body { font-size: 14.2px; line-height: 1.9; color: var(--text); }
+.kb-detail .md-body h3 { font-size: 16px; margin: 22px 0 9px; }
+.kb-detail .md-body h4 { font-size: 14.5px; margin: 16px 0 7px; }
+.kb-detail .md-body table { font-size: 13.2px; }
+.kb-detail .md-body th, .kb-detail .md-body td { padding: 9px 12px; line-height: 1.75; }
+.kb-detail .field-table { font-size: 14px; max-width: 880px; }
+.kb-detail .field-table td { padding: 12px 16px; line-height: 1.85; }
+.kb-detail .field-table td:first-child { width: 128px; font-size: 13px; }
+.kb-detail .hint-block { max-width: 880px; }
+
+/* 分类筛选：最多两行，超出折叠滚动，避免 toolbar 变高 */
+.kb-toolbar .filter-chips {
+  max-height: 64px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* 正文内查找输入框 */
+#kb-find {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: 12px;
+  color: var(--text-2);
+  width: 168px;
+  outline: none;
+}
+#kb-find:focus { border-color: var(--brand); }
+mark.find-hit { background: color-mix(in srgb, var(--brand) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+mark.find-hit.current { background: var(--brand); color: #fff; }
