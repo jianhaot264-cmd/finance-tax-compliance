@@ -189,6 +189,12 @@ def pick(f, *keys):
     return ""
 
 
+def _norm_verified_date(text):
+    """从「核验」字段提取首个 YYYY-MM-DD 标准日期；无日期返回空串。"""
+    m = re.search(r"\d{4}-\d{2}-\d{2}", str(text or ""))
+    return m.group(0) if m else ""
+
+
 def main():
     with open(KB_JSON, "r", encoding="utf-8") as fp:
         data = json.load(fp)
@@ -219,6 +225,13 @@ def main():
         core = pick(f, "核心条款", "核心义务/优惠", "主要内容")
         comp = pick(f, "合规要点", "风险提示")
         src_text = pick(f, "信源", "官方信源")
+        # P2（2026-11-16）K4：内部导航/汇总条目（附注、使用提示、对应关系、
+        # 优惠速查表格行等）不指向单一法规，诚实标注为知识库内部汇编，
+        # 并保留 quality flag 供审计可见——不伪装成有官方信源。
+        if not src_text and etype in ("digest", "table_row"):
+            src_text = ("知识库内部汇编条目：本条为导航 / 汇总 / 附注层，"
+                        "依据与官方信源见所属主题文件各分条目；引用其中数字或文号前，"
+                        "请回查对应分条目的信源与官方原文。")
         sources = URL_RE.findall(src_text) or URL_RE.findall(blob)
         # 去重保序
         seen, srcs = set(), []
@@ -348,7 +361,11 @@ def main():
             "sources": srcs,
             "source_text": src_text,
             "source_count": len(srcs),
-            "verified_at": pick(f, "核验") or data.get("verified_at", ""),
+            # P2（2026-11-16）K2 修复：verified_at 只存标准日期（YYYY-MM-DD），
+            # 「核验」字段里的说明文字移入 verified_note——trust 引擎
+            # parse_verified_date 因此可稳定解析。
+            "verified_at": _norm_verified_date(pick(f, "核验")) or data.get("verified_at", ""),
+            "verified_note": pick(f, "核验"),
             "quality_flags": flags,
         })
         enriched.append(out)

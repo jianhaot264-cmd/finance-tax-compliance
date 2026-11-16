@@ -157,6 +157,10 @@ def ask_api(q):
 def main():
     cases = build_cases()
     retr = Retriever(entries=server.KB["entries"])
+    # P2（2026-11-16）：与服务器行为一致——服务器 RETRIEVER 已注入规则库
+    # canonical boost（引用-检索对齐设计），评测必须同步该配置，
+    # 否则测的是不存在于产品中的"裸检索"。
+    retr.set_rule_boost(server.RULES)
     valid_ids = set(server.ENTRY_MAP)
 
     rows = []

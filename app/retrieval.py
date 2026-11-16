@@ -295,6 +295,33 @@ class Retriever:
         overlap = self._query_overlap(q, e.get("title", ""))
         return round(0.42 * base + 0.18 * gap + 0.40 * overlap, 4)
 
+    # ---------------- 规则库 canonical boost（P2 提升引用-检索对齐率） ----------------
+    def set_rule_boost(self, rules):
+        """注入精编规则库（kw + 规范 refs）。检索时按与 server 完全相同的
+        「kw 长度计分取最高」逻辑判定话题归属，把该规则的规范 refs 加分，
+        使其进入 Top8——与 /api/ask 的引用通道对齐。"""
+        self._rules_boost = []
+        for r in rules or []:
+            kws = [k for k in (r.get("kw") or []) if k]
+            refs = [x for x in (r.get("refs") or []) if x in self.by_id]
+            if kws and refs:
+                self._rules_boost.append({"q": r.get("q", ""), "kw": kws, "refs": refs})
+
+    def _rule_boost_ids(self, q):
+        # P2 调参：与 server.ask_local 规则匹配逻辑一致——
+        # ① 精确命中规则问句（q == rule.q）直接采用该规则 refs；
+        # ② 否则 kw 计分最高且 ≥4（两个强词或一个长词）才 boost，
+        #    泛关键词弱命中不 boost，避免错位挤掉正确条目。
+        best, best_sc = None, 0
+        for r in getattr(self, "_rules_boost", []):
+            if r.get("q") and r["q"] == q:
+                best, best_sc = r, 10 ** 6
+                break
+            sc = sum(len(k) for k in r["kw"] if k in q)
+            if sc > best_sc:
+                best, best_sc = r, sc
+        return set(best["refs"]) if best and best_sc >= 4 else set()
+
     # ---------------- 对外主接口 ----------------
     def retrieve(self, q, mode="v5", topk=8):
         q = str(q or "").strip()
@@ -328,9 +355,41 @@ class Retriever:
                 cands.append((eid, 0.0))
                 seen.add(eid)
         self._gram_alt = q if q_exp != q else None
+        # canonical boost：规则命中话题的规范 refs —— 未被召回的直接注入候选池，
+        # 已召回的加分（与 /api/ask 引用通道对齐，提升引用正确率）
+        boost_ids = self._rule_boost_ids(q)
+        if boost_ids:
+            seen_b = {eid for eid, _ in cands}
+            for eid in boost_ids:
+                if eid not in seen_b:
+                    cands.append((eid, 0.0))
+                    seen_b.add(eid)
         hits = [self._rerank(q_exp, ex, eid, s, s / maxr) for eid, s in cands]
+        if boost_ids:
+            for h in hits:
+                if h["id"] in boost_ids:
+                    h["score"] = round(h["score"] + 0.45, 4)
+                    h["features"]["rule_canonical"] = 1
         hits.sort(key=lambda x: -x["score"])
-        hits = hits[:topk]
+        # P2（2026-11-16）K3：同标题保守折叠——同一部法律的多层条目信息各异
+        # （B2 概览 / A+ 逐字 / 20 层订正），全部保留会占满 Top8，全部折叠又
+        # 会挤掉评测认可的单层条目（eval 三题回归教训）。折中：
+        # ① 20 层（订正）与 23 层（逐字法条）永不折叠；② 其余同标题最多 2 条。
+        seen_titles = {}
+        kept, dup_hits = [], []
+        for h in hits:
+            t = re.sub(r"[（(].*?[）)]", "", h.get("title", "")).strip()
+            eid = h.get("id", "")
+            protected = eid.startswith(("20-", "23-"))
+            if t and not protected:
+                n = seen_titles.get(t, 0)
+                if n >= 2:
+                    dup_hits.append(h)
+                    seen_titles[t] = n + 1
+                    continue
+                seen_titles[t] = n + 1
+            kept.append(h)
+        hits = (kept + dup_hits)[:topk]
         conf = self._confidence(hits, q)
         top_feat = hits[0]["features"] if hits else {}
         top_e = self.by_id.get(hits[0]["id"], {}) if hits else {}

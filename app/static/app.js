@@ -517,7 +517,13 @@ function renderLLMAnswer(p, container) {
 
 /* 轻量 Markdown（LLM 输出） */
 function renderLLMText(text, streaming) {
-  const lines = String(text || "").split("\n");
+  let src = String(text || "");
+  // 流式输出时隐藏未闭合的 ** 加粗尾巴，避免字面 ** 在打字过程中闪现
+  if (streaming) {
+    const pairs = (src.match(/\*\*/g) || []).length;
+    if (pairs % 2 === 1) src = src.replace(/\*\*[^*]*$/, "");
+  }
+  const lines = src.split("\n");
   let html = "", listOpen = false;
   const closeList = () => { if (listOpen) { html += "</ul>"; listOpen = false; } };
   lines.forEach((raw, i) => {
@@ -591,6 +597,14 @@ function renderMD(md) {
 
 /* ---------------- 问答主流程 ---------------- */
 /* 意图对齐：缺关键要素的问题走本地澄清通道（与后端 analyze_intent 同规则镜像） */
+/* P2（2026-11-16）A3 前端镜像：与 retrieval.py DOMAIN_RE 同源的领域词检查。
+   问句不含任何财税/会计领域词 → 领域外，强制走本地弃答（不喂给云端大模型）。 */
+const DOMAIN_RE = /税|发票|社保|公积金|扣除|申报|汇算|退税|免征|减免|优惠|征收|纳税人|会计|账|凭证|报销|抵扣|进项|销项|所得税|增值税|消费税|印花|契税|关税|房产税|残保|滞纳金|复议|稽查|纳税信用|注销|工商|执照|个体|小微|缴费|基金|补贴|津贴|出口|跨境|协定|准则|分录|科目|结转|折旧|摊销|利润|收入|成本|费用|工资|薪酬|年终奖|劳务|股息|红利|合伙|独资|个体户|股东|注册资本|裁定|处罚|听证|许可|备案|登记|一般纳税人|小规模|企业所得税|个人所得税|车船|资源|环保|耕地|烟叶|土地增值|附加|城建|吨税|购置税|汇缴|清缴|基数|缴费人|征收率|税率|起征点|免征额/;
+function isOutOfDomain(q) {
+  const t = String(q || "").trim();
+  return t.length > 0 && !DOMAIN_RE.test(t);
+}
+
 function isVagueQuestion(q) {
   const text = String(q || "").trim();
   if (!text || text.length > 60) return false;
@@ -644,7 +658,8 @@ async function ask(q, opts = {}) {
   scrollChat(true);
   try {
     const mode = (window.UX && window.UX.mode) || opts.mode || "standard";
-    if (isCalcQuestion(q) || isVagueQuestion(q)) await sendLocal(q, { mode });  /* 计算/模糊意图强制本地 */
+    if (isOutOfDomain(q)) await sendLocal(q, { mode });       /* P2：领域外强制本地弃答，不喂给云端模型 */
+    else if (isCalcQuestion(q) || isVagueQuestion(q)) await sendLocal(q, { mode });  /* 计算/模糊意图强制本地 */
     else if (S.cloud.ready && S.cloud.current) await sendViaCloud(q, { mode });
     else await sendLocal(q, { mode });
   } catch (err) {

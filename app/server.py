@@ -1655,6 +1655,10 @@ RULES = [
     },
 ]
 
+# P2（2026-11-16）：把精编规则的 kw + 规范 refs 注入检索器，
+# 使 /api/retrieve 独立检索与 /api/ask 的引用通道对齐（引用正确率提升）。
+RETRIEVER.set_rule_boost(RULES)
+
 # ---------------------------------------------------------------- retrieval
 STOP = set("什么多少怎么怎样可以需要公司企业请问一下了吗是否规定标准条件时间多久哪些是不是有没有以及关于进行如何应该怎么办呢吗的了吗".split())
 
@@ -1988,6 +1992,31 @@ def build_llm_context(q, mode="standard"):
 
             blocks_art.sort(
                 key=lambda x: (order.get(x[0], 99), -_rel(x[3]), art_no_key(x[2])))
+        # P2（2026-11-16）A2：问句含具体条号（如"第十二条"）时按条号直取置顶，
+        # 不再依赖字面相关度——问"第四十条怎么说"必须拿到第四十条原文。
+        # 注意 findall 已提取组内文字（如"四十"），须直接换算数字，不能再套 art_no_key。
+        def _cn_num(t):
+            if t.isdigit():
+                return int(t)
+            digits = "零一二三四五六七八九"
+            units = {"十": 10, "百": 100}
+            val, tmp = 0, 0
+            for ch in t:
+                if ch in digits:
+                    tmp = digits.index(ch)
+                elif ch in units:
+                    val += (tmp or 1) * units[ch]
+                    tmp = 0
+            return val + tmp
+
+        q_art_nos = {_cn_num(m) for m in re.findall(r"第([一二三四五六七八九十百零\d]+)条", q or "")}
+        q_art_nos.discard(0)
+        if q_art_nos and blocks_art:
+            matched = [x for x in blocks_art if art_no_key(x[2]) in q_art_nos]
+            if matched:
+                rest = [x for x in blocks_art if art_no_key(x[2]) not in q_art_nos]
+                blocks_art = matched + rest
+
         for eid, law, art, verb in blocks_art[:6]:
             blocks.append(f"【权威逐字法条 · {law} {art}】（回库核验：现行有效）\n{verb[:700]}")
     except Exception:
@@ -2007,7 +2036,17 @@ def build_llm_context(q, mode="standard"):
         for t in dp.get("thresholds", [])[:5]:
             blocks.append(f"【边界门槛】{t.get('value','')}｜{t.get('scope','')}｜"
                           f"生效 {t.get('effective','')}｜例外 {t.get('edge','')}")
-    context_text = "\n\n".join(blocks)
+    # P2（2026-11-16）A1：上下文总长硬上限 16K 字——按块累加，超限截断尾部
+    # （前部为条目摘要与法条原文，优先保留），避免 deep 模式极端情况下超模型窗口。
+    _CTX_CAP = 16000
+    out_blocks, used = [], 0
+    for b in blocks:
+        if used + len(b) > _CTX_CAP and out_blocks:
+            out_blocks.append("（注：其余知识库块因上下文长度上限截断，检索命中条目可在前端查看全文）")
+            break
+        out_blocks.append(b)
+        used += len(b)
+    context_text = "\n\n".join(out_blocks)
     if ext_block:
         context_text += "\n\n" + ext_block
     sys_prompt = orchestrator.stage_system_prompt(
@@ -2148,8 +2187,8 @@ def business_case_context(q, topk=3, floor_abs=4.0, floor_norm=0.7):
     return {
         "items": keep,
         "total": r.get("total", 0),
-        "note": ("业务事项层是结构化实务指引，不是法规原文；作申报或对外依据前须按 "
-                 "SOURCES-CHANNELS.md 八步 SOP 回查官方原文。"),
+        "note": ("业务事项层是结构化实务指引，不是法规原文；作申报或对外依据前，"
+                 "请按各条目所附官方信源逐条回查原文核对。"),
     }
 
 
@@ -2245,7 +2284,7 @@ def ask_local(q, mode="standard"):
         ans["sections"].append({
             "type": "tips",
             "items": ["可尝试补充文号、税种、年份、地域或计税数据后重新提问",
-                      "涉及地方细则、逐国协定条款或个案批复时，须按 SOURCES-CHANNELS.md 的 SOP 属地确认"],
+                      "涉及地方细则、逐国协定条款或个案批复时，须按官方发布渠道属地确认"],
         })
     else:
         hits = [ENTRY_MAP[h["id"]] for h in v5["hits"][:6] if h["id"] in ENTRY_MAP]

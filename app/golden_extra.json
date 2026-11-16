@@ -406,7 +406,8 @@
    "category": "trap",
    "expected_role": "compliance-auditor",
    "must_refs": [
-    "24-24.3"
+    "24-24.3",
+    "20-20.11"
    ],
    "forbid_refs": [],
    "must_keywords": [
@@ -619,7 +620,8 @@
    "expected_role": "compliance-auditor",
    "must_refs": [
     "24-24.3",
-    "26-26.6"
+    "26-26.6",
+    "20-20.11"
    ],
    "forbid_refs": [],
    "must_keywords": [
