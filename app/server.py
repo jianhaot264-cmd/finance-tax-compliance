@@ -54,6 +54,7 @@ import orchestrator  # noqa: E402
 # ---- v6：知识深度解读引擎（概念卡 / 关系 / 边界 / 场景） ----
 import deep_dive  # noqa: E402
 import trust  # noqa: E402
+import safety  # noqa: E402  # P0-D 本地/云端共用意图级安全闸门
 import external_lookup  # noqa: E402
 from tax_calc import calc as tax_calc_run  # noqa: E402
 
@@ -1895,7 +1896,35 @@ def build_llm_context(q, mode="standard"):
     mode=deep 时额外注入概念卡六段式内容与易混淆/门槛矩阵，并切换为深度解读 system prompt。
     """
     deep = mode == "deep"
+    # P0-D：服务端安全闸门——违法意图不进入云端上下文；领域外 0 条目 0 法条
+    sc = safety.safety_check(q)
+    if sc["action"] == "refuse":
+        return {
+            "q": q, "mode": mode, "routed": "compliance-auditor", "role": "compliance-auditor",
+            "risk": "high", "refs": [], "retrieval": {"confidence": 0.0, "abstain": True,
+                                                      "top": []},
+            "system_prompt": ("【安全闸门·硬规则】该问题涉及违法违规意图（逃税/造假/规避），"
+                              "必须拒答并转介执业税务师/律师，不得提供任何操作步骤、依据或建议。\n"
+                              + sc["text"]),
+            "safety": sc, "external": {"enabled": False, "status": "skipped", "evidence_count": 0},
+            "disclaimer": "本工具仅用于辅助合规自查，不构成专业税务/法律意见。",
+        }
     local = ask_local(q, mode=mode)
+    if local.get("mode") == "abstain" or local.get("abstain"):
+        # 领域外/低置信：云端提示词不注入任何条目与法条，并要求弃答
+        return {
+            "q": q, "mode": mode, "routed": local.get("routed"), "role": local.get("role"),
+            "risk": local.get("risk", "low"), "refs": [],
+            "retrieval": {"confidence": local.get("confidence", 0.0), "abstain": True, "top": []},
+            "stage_trace": local.get("stage_trace", []),
+            "system_prompt": ("【硬规则】本地检索判定为弃答（领域外或置信不足）："
+                              "没有可靠依据，必须明确告知无法回答，不得从通用知识补答案，"
+                              "不得引用任何法规条目。建议咨询 12366 或主管税务机关。"),
+            "safety": safety.safety_check(q),
+            "external": {"enabled": False, "status": "skipped", "evidence_count": 0},
+            "fallback": local,
+            "disclaimer": "本工具仅用于辅助合规自查，不构成专业税务/法律意见。",
+        }
     v5 = RETRIEVER.retrieve(q, mode="v5", topk=6)
     ids = list(dict.fromkeys(list(local["refs"])[:4] + [h["id"] for h in v5["hits"]]))[:6]
     # ---- 自适应外部核验（策略 v1）：默认关闭；仅触发条件成立时访问白名单官方渠道 ----
@@ -2257,6 +2286,19 @@ def business_case_context(q, topk=3, floor_abs=4.0, floor_norm=0.7):
 def ask_local(q, mode="standard"):
     """v6：**计算类问题 → 确定性计算引擎（LLM 不出数值）**；
     其余走规则精编 → 检索兜底 → 弃答 → 五阶段编排 → 深度解读。"""
+    # ---- P0-D：意图级安全闸门（本地与云端共用 safety.safety_check）----
+    sc = safety.safety_check(q)
+    if sc["action"] == "refuse":
+        return {
+            "role": ROLES["compliance-auditor"], "routed": "compliance-auditor",
+            "risk": "high", "mode": "refuse", "matched_q": "", "refs": [],
+            "confidence": 0.0, "abstain": True,
+            "sections": [
+                {"type": "conclusion", "text": sc["text"]},
+                {"type": "escalate",
+                 "text": "🔴 高风险事项：请转介执业税务师 / 律师；本应用不提供任何规避操作的依据。"},
+            ],
+        }
     # ---- P0 红线：计算类问题只走本地确定性脚本 ----
     try:
         cr = tax_calc_run(q)
@@ -2366,6 +2408,23 @@ def ask_local(q, mode="standard"):
             "items": ["本问题未命中精编答案库，以上为多路检索结果；可点击条目查看完整字段",
                       "更精确的口径请咨询 12366 或主管税务机关"],
         })
+        ans["refs"] = [e["id"] for e in hits]
+    # P0-D：合法性操作问题（入账/登记/办理）检索弱时，只在链结束后覆盖 abstain，
+    # 不打断规则 if/elif 链，也不调整任何置信阈值。
+    operational = bool(re.search(
+        r"怎么入账|如何入账|怎样入账|会计分录|账务处理|需要准备什么材料|怎么办|如何办理|怎么办理", q))
+    if (operational and not force_abstain and v5["hits"]
+            and ans["mode"] == "abstain"):
+        ans["mode"] = "retrieval"
+        hits = [ENTRY_MAP[h["id"]] for h in v5["hits"][:6] if h["id"] in ENTRY_MAP]
+        ans["sections"].append({
+            "type": "retrieval", "title": "知识库检索命中（仅检索结果，未生成结论）",
+            "items": [entry_summary(e["id"]) for e in hits],
+        })
+        ans["sections"].append({"type": "tips", "title": "不确定性说明", "items": [
+            "本次检索置信不足，以下仅为相关条目，未生成结论；请点击条目核对原文。",
+            "操作细节（如具体科目、材料清单）须结合企业实际情况与属地主管机关要求。",
+        ]})
         ans["refs"] = [e["id"] for e in hits]
     if ans["risk"] == "high":
         ans["sections"].append({
