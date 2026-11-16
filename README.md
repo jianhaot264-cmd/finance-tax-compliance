@@ -1,15 +1,15 @@
 # 财税合规问答系统 · Finance-Tax-Compliance
 
-> **中国中小企业财税合规问答与自查工具** —— 确定性涉税计算 · 可溯源 RAG · 三流一致核对 · 合规清单生成
+> **中国中小企业财税合规问答与自查工具（内部试点版）** —— 确定性涉税计算 · 可溯源 RAG · 三流一致核对（API 实验能力）· 合规清单生成（API 实验能力）
 >
-> **本工具仅用于辅助合规自查，不构成专业税务/法律意见。**
+> **本工具仅用于辅助合规自查，不构成专业税务/法律意见。** 计算与拒答的当前门槛证据见 `reports/final-<date>.md`，指标定义见 `docs/METRICS.md`。
 
 [![CI](https://github.com/jianhaot264-cmd/finance-tax-compliance/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-blue)
 ![Zero Deps](https://img.shields.io/badge/dependencies-0%20(纯标准库)-green)
 
-**30 秒看懂**：① 问财税问题 → 引用法条出处回答（不编造）② 涉税计算 → 本地确定性引擎出算式（LLM 不算税）③ 上传发票/流水/合同 → 三流一致核对报告 ④ 选企业类型 → 生成申报清单 ⑤ 查业务事项 → 按收入/资产/费用/税费/往来/期末结转看适用范围、确认计量、会计分录、税务处理、税会差异与依据边界。全部结论挂 **法条编号 + 适用日期 + 地区口径 + 政策快照时间**。
+**30 秒看懂**：① 问财税问题 → 引用法条出处回答（不编造）② 涉税计算 → 本地确定性引擎出算式（LLM 不算税）③ 三流一致核对与清单生成为 **API 实验能力**（前端暂无入口，正式使用前须自行构造请求并复核）④ 查业务事项 → 按收入/资产/费用/税费/往来/期末结转看适用范围、确认计量、会计分录、税务处理、税会差异与依据边界。所有回答附免责声明；法规条号与快照时间在结果中展示，但**引用是否支持结论尚未完成人工标注验证**。
 
 ---
 
@@ -75,7 +75,7 @@ cd app && python server.py 8777
 
 **技术栈**：Python 3.12 **纯标准库**（运行时零第三方依赖）+ 原生前端（零框架）。离线可部署，无供应链风险。注：`e2e-test.py` / `test_business_deep.py` 两个 E2E 测试脚本需 Playwright，运行时不依赖。
 
-**L0 逐字原文层**：`knowledge-base/corpus/` 存放逐字条文与 `manifest.json`（含双源链接、时效、SHA256），由 `app/import_corpus.py` 校验后生成 `app/corpus-articles.json`；新增/更新条文用 `app/fetch_corpus.py` 从两个官方源抓取并**逐条比对**（条数、条号连续性、NFKC 归一化后一致性任一不通过即拒绝入库），再由 `app/build_v5.py` 写入 `article_text`（当前 40 条）。L0 **不进 `build_kb.py` 的 FILES、不参与主检索索引**，只作溯源与引用；重建链须在 `build_v5.py` 前跑 `import_corpus.py`。
+**L0 逐字原文层**：`knowledge-base/corpus/` 存放逐字条文与 `manifest.json`（含双源链接、时效、SHA256），由 `app/import_corpus.py` 校验后生成 `app/corpus-articles.json`；新增/更新条文用 `app/fetch_corpus.py` 从两个官方源抓取并**逐条比对**（条数、条号连续性、NFKC 归一化后一致性任一不通过即拒绝入库），再由 `app/build_v5.py` 写入 `article_text`（当前 645 条）。L0 **不进 `build_kb.py` 的 FILES、不参与主检索索引**，只作溯源与引用；重建链须在 `build_v5.py` 前跑 `import_corpus.py`。
 
 **可选能力 · 自适应外部核验（默认关闭）**：把 `app/config.json` 的 `external_lookup.enabled` 设为 `true` 后，Agent 会在时效 / 覆盖 / 冲突信号成立，且问题非精编规则、非计算、非澄清、非高风险、非超范围时，按 `SOURCES-CHANNELS.md` 白名单官方渠道核验四类硬事实，并把 `[外部核验·双源]` 证据作为更新 / 补充 / 冲突提示注入上下文；检索失败立即回落知识库。**离线部署保持默认关闭即可，行为与未开启时完全一致**。策略、可替换提示词条款与回归门禁见 `reports/adaptive-retrieval-reply-policy-2026-11-09.md`。
 
@@ -105,7 +105,9 @@ curl -X POST http://localhost:8777/api/ask \
 
 ## 五、知识库
 
-**430 条**结构化条目 / **48 个主题文件** / 107 条精编问答规则 / 30 张概念卡，覆盖 18 税种 + 征管稽查 + 发票 + 社保非税 + 跨境 + 广东/大湾区 + 计税方法 + 复议诉讼 + 税收协定 + 会计准则 + 行业专项 + 立法跟踪 + 到期预警。
+<!-- STATS:START · 由 app/gen_metrics.py 从 kb.json 自动生成，请勿手改 -->
+**472 条**结构化条目 / **56 个主题文件** / **109 条**精编问答规则 / 30 张概念卡 / 30 条业务事项 / 645 条逐字法条，覆盖 18 税种 + 征管稽查 + 发票 + 社保非税 + 跨境 + 广东/大湾区 + 计税方法 + 复议诉讼 + 税收协定 + 会计准则 + 行业专项 + 立法跟踪 + 到期预警。
+<!-- STATS:END -->
 
 - **三层质量分级**：A 层 318（双官方信源，可直接引用）/ B1 4 / B2 150（回查原文）
 - **权威性与更新**：效力层级标注 + 到期雷达（月度）+ 官方信源指纹巡检 + 五步重建链
