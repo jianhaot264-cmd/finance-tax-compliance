@@ -48,7 +48,7 @@ case("亏损不预缴", lambda: cit.cit_quarterly(-100000), 0)
 case("招待费3万/1000万双限", lambda: cit.cit_deduction("业务招待费", 10000000, 30000), 18000)
 case("招待费10万/1000万双限", lambda: cit.cit_deduction("业务招待费", 10000000, 100000), 50000)
 case("广宣费一般15%", lambda: cit.cit_deduction("广告费和业务宣传费", 10000000), 1500000)
-case("广宣费特定30%", lambda: cit.cit_deduction("广告费和业务宣传费", 10000000, industry="special"), 3000000)
+case("广宣费特定30%", lambda: cit.cit_deduction("广告费和业务宣传费", 10000000, industry="化妆品制造"), 3000000)
 case("工会经费2%", lambda: cit.cit_deduction("工会经费", 1000000), 20000)
 # 印花/契税
 case("印花买卖合同", lambda: stamp.stamp_duty([("买卖合同", 1000000)]), 300)

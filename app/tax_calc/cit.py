@@ -30,15 +30,21 @@ BASIS_REG = _basis("《中华人民共和国企业所得税法实施条例》", 
                    "2019-01-01（512 号令两次修订）")
 
 # 税前扣除比例（常见项，含法条依据）
+# P0-C：招待费为双限（发生额 60% 与收入 5‰ 孰低），
+# 广宣费一般 15% / 特定行业 30%（财政部 税务总局公告 2025 年第 16 号延续至 2027-12-31）。
 DEDUCTION_LIMITS = {
     "职工教育经费": (D("0.08"), "财税〔2018〕51 号", "工资薪金总额 8%，超过部分准予结转以后纳税年度"),
-    "广告费和业务宣传费": (D("0.30"), "财政部 税务总局公告 2025 年第 16 号",
-                     "当年销售收入 15% 一般/30% 特定行业，超额结转（特定行业至 2027-12-31）"),
-    "业务招待费": (D("0.005"), "《实施条例》第四十三条", "按发生额 60% 扣除，但最高不超过当年销售收入 5‰"),
+    "广告费和业务宣传费": (D("0.15"), "财政部 税务总局公告 2025 年第 16 号",
+                     "一般企业当年销售收入 15%；化妆品制造/医药制造/饮料制造（不含酒类）30%，"
+                     "超额结转；执行至 2027-12-31"),
+    "业务招待费": (D("0.60"), "《实施条例》第四十三条", "按发生额 60% 扣除，且最高不超过当年销售收入 5‰（双限孰低）"),
     "公益性捐赠": (D("0.12"), "《企业所得税法》第九条", "年度利润总额 12% 以内扣除，超过部分结转 3 年"),
     "职工福利费": (D("0.14"), "《实施条例》第四十条", "工资薪金总额 14%"),
     "工会经费": (D("0.02"), "《实施条例》第四十一条", "工资薪金总额 2%"),
 }
+# 特定行业（广宣费 30%）
+SPECIAL_AD_INDUSTRIES = ("化妆品制造", "医药制造", "饮料制造", "化妆品销售", "药品销售")
+CEILING_5_PER_MILLE = D("0.005")
 
 
 def cit_quarterly(profit, is_small=True, employees=0, assets=0):
@@ -97,18 +103,47 @@ def cit_quarterly(profit, is_small=True, employees=0, assets=0):
     )
 
 
-def cit_deduction(name, base_amount, incurred_amount=None):
+def cit_deduction(name, base_amount, incurred_amount=None, industry=None,
+                  has_comprehensive_income=None):
     """税前扣除限额：某项支出可扣除上限。
 
-    name           项目名（见 DEDUCTION_LIMITS）
-    base_amount    计算基数（如工资薪金总额 / 销售收入 / 利润总额）
-    incurred_amount 实际发生额（可选，给出实际可扣除额）
+    name             项目名（见 DEDUCTION_LIMITS）
+    base_amount      计算基数（如工资薪金总额 / 销售收入 / 利润总额）
+    incurred_amount  实际发生额（可选，给出实际可扣除额）
+    industry         行业（广告费：化妆品制造/医药制造/饮料制造等特定行业 30%）
     """
     if name not in DEDUCTION_LIMITS:
         return CalcResult.fail("cit.deduction",
                                f"未知扣除项目「{name}」，可用：{('、'.join(DEDUCTION_LIMITS))}")
     rate, ref, note = DEDUCTION_LIMITS[name]
     base = D(str(base_amount))
+
+    # P0-C-① 业务招待费双限：min(发生额×60%, 收入×5‰)
+    if name == "业务招待费":
+        if incurred_amount is None:
+            return CalcResult.fail(
+                "cit.deduction", "业务招待费须提供实际发生额（双限计算需要）",
+                missing=["实际发生额"])
+        inc = D(str(incurred_amount))
+        sixty = money(inc * D("0.60"))
+        ceiling = money(base * CEILING_5_PER_MILLE)
+        allowed = min(sixty, ceiling)
+        return CalcResult(
+            "cit.deduction", allowed,
+            formula=f"min(发生额 {inc} × 60% = {sixty}, 收入 {base} × 5‰ = {ceiling}) = {allowed}",
+            steps=[{"label": "发生额 60%", "expr": f"{inc} × 60%", "value": sixty},
+                   {"label": "收入 5‰ 上限", "expr": f"{base} × 5‰", "value": ceiling},
+                   {"label": "双限孰低（准予扣除）", "expr": f"min({sixty}, {ceiling})", "value": allowed}],
+            basis=[BASIS_REG], caveats=[note, f"依据：{ref}"],
+            params={"name": name, "base_amount": str(base_amount),
+                    "incurred_amount": str(incurred_amount), "口径": "招待费双限"})
+
+    # P0-C-② 广宣费分行业：一般 15% / 特定行业 30%
+    specific = bool(industry and any(k in str(industry) for k in SPECIAL_AD_INDUSTRIES))
+    if name == "广告费和业务宣传费" and specific:
+        rate = D("0.30")
+        note += "；本次按特定行业 30%"
+
     limit = money(base * rate)
     steps = [{"label": f"{name}扣除限额（{rate * 100}%）", "expr": f"{base} × {rate}", "value": limit}]
     caveats = [note, f"依据：{ref}（口径核验 {__import__('tax_calc').SNAPSHOT}）"]
@@ -126,4 +161,6 @@ def cit_deduction(name, base_amount, incurred_amount=None):
                       steps=steps, basis=[BASIS_REG],
                       caveats=caveats,
                       params={"name": name, "base_amount": str(base_amount),
-                              "incurred_amount": str(incurred_amount or "")})
+                              "incurred_amount": str(incurred_amount or ""),
+                              "行业": industry or "一般行业",
+                              "口径": "分行业限额"})

@@ -344,6 +344,9 @@ def _extract(text, kind, tokens):
             p["name"] = name
         take((r"销售收入|营业收入|收入|销售额|利润总额|利润|工资薪金|工资总额",), "base_amount", required=True, label="计算基数（收入/工资薪金/利润总额）")
         take((r"实际发生|发生额|发生",), "incurred_amount")
+        m_ind = re.search(r"化妆品制造|化妆品销售|医药制造|药品制造|饮料制造(?!酒)", text)
+        if m_ind:
+            p["industry"] = m_ind.group(0)
         if name == "职工福利费" and "base_amount" in p:
             p["base_label"] = "工资薪金总额"
         if name in ("职工教育经费", "工会经费", "职工福利费") and "base_amount" in p:
@@ -430,7 +433,8 @@ def route(question: str, params: dict | None = None):
         elif kind == "iit_business":
             r = iit.iit_business(
                 params.get("annual_profit", 0),
-                cost_deduction=params.get("cost_deduction", 0))
+                cost_deduction=params.get("cost_deduction", 0),
+                has_comprehensive=bool(params.get("has_comprehensive", False)))
         elif kind == "cit_quarterly":
             r = cit.cit_quarterly(params.get("profit", 0),
                                   is_small=params.get("is_small", True),
@@ -440,7 +444,7 @@ def route(question: str, params: dict | None = None):
             args = dict(params)
             args.pop("base_label", None)
             r = cit.cit_deduction(args.get("name"), args.get("base_amount", 0),
-                                  args.get("incurred_amount"))
+                                  args.get("incurred_amount"), industry=args.get("industry"))
         elif kind == "stamp":
             items = params.get("items") or []
             if not items:

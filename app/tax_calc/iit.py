@@ -166,34 +166,51 @@ def iit_annual_bonus(bonus):
     )
 
 
-def iit_business(annual_profit, cost_deduction=0):
+def iit_business(annual_profit, cost_deduction=0, has_comprehensive=False):
     """经营所得（个体户/个人独资/合伙企业个人合伙人）：五级超额累进。
 
-    annual_profit   年度收入总额 − 成本费用等（元）
-    cost_deduction  另可扣除的业主费用等（默认 0，起征 60000 元/年已在表内口径）
+    annual_profit      年度收入总额 − 成本费用等（元）
+    cost_deduction     另可扣除的成本（元）
+    has_comprehensive  是否同时有综合所得：
+                       False → 可减除 6 万/年（综合所得未扣时）；
+                       True  → 不得重复减除生计费用。
+    P0-C：≤200 万部分减半（现行优惠至 2027-12-31），在结果中标注口径。
     """
     profit = D(str(annual_profit))
     cost = D(str(cost_deduction))
-    taxable = profit - cost
+    basic = D(0) if has_comprehensive else D(60000)
+    taxable = profit - cost - basic
     if taxable <= 0:
         return CalcResult(
             "iit.business", D(0),
             formula=f"应纳税所得额 {taxable} ≤ 0，不纳税",
-            steps=[{"label": "应纳税所得额", "expr": f"{profit} − {cost}", "value": taxable}],
+            steps=[{"label": "应纳税所得额", "expr": f"{profit} − {cost} − {basic}", "value": taxable}],
             basis=[BASIS_BIZ],
-            caveats=["经营所得不得减除生计费用 6 万/年（与综合所得减除费用重复扣除有限制）"],
-            params={"annual_profit": str(profit)},
+            caveats=["经营所得生计费用 6 万/年仅在无综合所得时可减除，避免重复扣除"],
+            params={"annual_profit": str(profit), "cost_deduction": str(cost),
+                    "has_comprehensive": has_comprehensive, "口径": "经营所得五级（减除6万）"},
         )
     rate, quick = _bracket(taxable, BRACKET_BIZ)
-    tax = money(taxable * rate - quick)
+    gross = money(taxable * rate - quick)
+    half = (not has_comprehensive and taxable <= D("2000000"))
+    tax = money(gross / 2) if half else gross
+    steps = [{"label": "应纳税所得额", "expr": f"{profit} − {cost} − {basic}", "value": taxable},
+             {"label": f"适用 {rate * 100}%、速算扣除 {quick}",
+              "expr": f"{taxable} × {rate} − {quick}", "value": gross}]
+    if half:
+        steps.append({"label": "≤200 万部分减半（至 2027-12-31）",
+                      "expr": f"{gross} ÷ 2", "value": tax})
     return CalcResult(
         "iit.business", tax,
-        formula=f"{taxable} × {rate * 100}% − {quick} = {tax}",
-        steps=[{"label": "应纳税所得额", "expr": f"{profit} − {cost}", "value": taxable},
-               {"label": f"适用 {rate * 100}%、速算扣除 {quick}",
-                "expr": f"{taxable} × {rate} − {quick}", "value": tax}],
+        formula=f"{taxable} × {rate * 100}% − {quick}" + (f" = {gross} ÷ 2 = {tax}（减半）" if half else f" = {tax}"),
+        steps=steps,
         basis=[BASIS_BIZ],
-        caveats=["个体工商户年应纳税所得额 ≤200 万部分减半征收（至 2027-12-31），须另按条件判断",
+        caveats=[("无综合所得：可减除 6 万/年；" if not has_comprehensive else
+                  "同时有综合所得：6 万已在综合所得减除，此处不重复扣减；") +
+                 ("≤200 万部分减半优惠已计入（至 2027-12-31）" if half else
+                  "超过 200 万或存在综合所得，本次未计减半优惠，须人工核对适用条件"),
                  "经营所得按年计算、分月/季预缴、次年 3 月 31 日前汇算清缴"],
-        params={"annual_profit": str(profit), "cost_deduction": str(cost)},
+        params={"annual_profit": str(profit), "cost_deduction": str(cost),
+                "has_comprehensive": has_comprehensive,
+                "口径": "经营所得五级（6万减除+200万减半）"},
     )
