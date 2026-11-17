@@ -48,7 +48,7 @@ jobs:
           assert vat_small_scale(500000, "month")["value"] == "5000.00"
           assert vat_general(1000000, 80000, "13")["value"] == "50000.00"
           assert surcharge(5000)["value"] == "600.00"
-          assert iit_comprehensive(20000, 1, 3000, 2000)["value"] == "790.00"
+          assert iit_comprehensive(20000, 1, 3000, 2000)["value"] == "300.00"  # P0-B：年度税率表
           assert iit_annual_bonus(36000)["value"] == "1080.00"
           assert cit_quarterly(500000, True, 50, 10000000)["value"] == "25000.00"
           assert stamp_duty([("买卖合同", 1000000), ("租赁合同", 50000)])["value"] == "350.00"
@@ -101,3 +101,72 @@ jobs:
           git diff --quiet -- app/corpus-articles.json knowledge-base/corpus/manifest.json \
             || { echo "::error::corpus 校验结果与仓库不一致（manifest/corpus-articles 需一并提交）"; exit 1; }
           echo "corpus-consistency: PASS"
+
+  compute-and-safety:
+    name: 计算/安全/引用回归（HTTP）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 构建本地索引
+        working-directory: app
+        run: python build_v5.py
+      - name: 启动服务
+        working-directory: app
+        run: |
+          python server.py 8777 > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8777/api/health && break || sleep 1
+          done
+          curl -sf http://127.0.0.1:8777/api/health
+      - name: 计算模块与 NL 入口
+        working-directory: app
+        run: |
+          python test_calc.py
+          python test_calc_nl.py
+      - name: 安全边界与上下文红线
+        working-directory: app
+        run: |
+          python test_safety.py
+          python test_context.py
+      - name: 引用支持度
+        working-directory: app
+        run: |
+          python test_citation.py
+          python review_citations.py
+      - name: API 安全
+        working-directory: app
+        run: python test_api_security.py
+
+  e2e:
+    name: 端到端（Playwright 19 项）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安装 Playwright
+        run: |
+          python -m pip install --quiet playwright
+          python -m playwright install --with-deps chromium
+      - name: 构建索引并启动服务
+        working-directory: app
+        run: |
+          python build_v5.py
+          python server.py 8777 > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8777/api/health && break || sleep 1
+          done
+          curl -sf http://127.0.0.1:8777/api/health
+      - name: 运行 E2E
+        working-directory: app
+        run: python e2e-test.py
+      - name: 失败时上传服务日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-log
+          path: app/server.log

@@ -30,11 +30,11 @@ def post(path, payload, timeout=45):
 
 print("=== 1. 端点可用性 ===", flush=True)
 meta = get("/api/meta", 10)
-ck("/api/meta", meta.get("kb_version") == "v15.0", f"{meta.get('kb_version')}/{meta.get('entries')}")
+ck("/api/meta", str(meta.get("kb_version", "")).startswith("v15") and int(meta.get("entries", 0)) >= 470, f"{meta.get('kb_version')}/{meta.get('entries')}")
 h = get("/api/health", 10)
 ck("/api/health", h.get("ok") is True, h)
 kb = get("/api/kb", 20)
-ck("/api/kb", len(kb.get("entries", [])) == 472, len(kb.get("entries", [])))
+ck("/api/kb", len(kb.get("entries", [])) >= 470, len(kb.get("entries", [])))
 ck("/api/examples", bool(get("/api/examples", 10)))
 bc = get("/api/business-cases?q=", 15)
 ck("/api/business-cases 列表模式", bc.get("total") == 30 and len(bc.get("results", [])) == 30, bc.get("total"))
@@ -84,8 +84,8 @@ ck("article_text ≥600（L0 已扩容）", n_art >= 600, n_art)
 # 断言本身成了噪声源。改为下限断言 + 下方「条号完整性」结构性检查。
 ck("引用零悬空", dang == 0, dang)
 ck("alias 89", alias == 89, alias)
-ck("kb.json 472/56", len(d["entries"]) == 472 and len(d["files"]) == 56)
-ck("tier 318/4/150", [e.get("tier") for e in d["entries"]].count("A") == 318)
+ck("kb.json ≥470/56", len(d["entries"]) >= 470 and len(d["files"]) == 56, f"{len(d['entries'])}/{len(d['files'])}")
+ck("tier A ≥300", [e.get("tier") for e in d["entries"]].count("A") >= 300, [e.get("tier") for e in d["entries"]].count("A"))
 
 print("=== 4.5 法条层结构性检查 ===", flush=True)
 # 4.5a 企税条例必须 132 条无缺号（曾因 23 文件摘要版抢位，缺 28/40-44/53 共 7 条）

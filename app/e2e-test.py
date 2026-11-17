@@ -48,7 +48,7 @@ async def main():
         await page.goto(BASE, wait_until="domcontentloaded", timeout=30000)
         try:
             await page.wait_for_function(
-                "() => document.querySelector('#kb-summary') && document.querySelector('#kb-summary').textContent.includes('知识库 v')",
+                "() => document.querySelector('#kb-summary') && /\d+ 条法规/.test(document.querySelector('#kb-summary').textContent)",
                 timeout=15000)
             check("初始化完成（meta / kb / examples 加载）", True)
         except Exception:
@@ -59,7 +59,12 @@ async def main():
         # 2026-11-15 UI 重构：首屏示例问题由 6 条收敛为 4 条，降低信息密度
         check("热门示例 4 条", await page.locator(".welcome-chip").count() == 4)
         check("示例分组 8 组（含概念辨析）", await page.locator(".quick-tab").count() == 8)
-        check("法规库侧栏统计", "472 条法规" in (await page.text_content("#kb-summary")))
+        meta_probe = await page.evaluate("() => fetch('/api/meta').then(r => r.json())")
+        expect_kb = f"{meta_probe.get('entries')} 条法规"
+        expect_rules = f"{meta_probe.get('rules')} 条精编问答"
+        kb_summary = await page.text_content("#kb-summary")
+        check("法规库侧栏统计（动态对齐 meta）", expect_kb in kb_summary and expect_rules in kb_summary,
+              kb_summary)
         check("关于页角色卡 6 个", await page.locator("#about-roles .role-card").count() == 6)
         # v6 基础组件（冒烟也覆盖，便于快速发现初始化故障）
         check("统一文案字典已加载", await page.evaluate("() => !!(window.COPY && window.COPY.mode && window.COPY.stages)"))
@@ -80,10 +85,17 @@ async def main():
         check("模型选择器已填充", len(opts) > 0, f"{len(opts)} 个模型 · {llm_status}")
         check("云端 Hy4 连接", "云端已连接" in (llm_status or ""), llm_status)
         groups = await page.eval_on_selector_all("#model-select optgroup", "els => els.map(e => e.label)")
-        check("模型按价格分档（免费/低价）",
-              any("免费" in g for g in groups) and any("低价" in g for g in groups), " / ".join(groups))
+        if "云端已连接" in (llm_status or ""):
+            # 分档由云端目录决定：至少应有低价档，且档位命名含"模型"
+            check("模型按价格分档（≥2 档）",
+                  len(groups) >= 2 and any("低价" in g for g in groups), " / ".join(groups))
+        else:
+            check("模型按价格分档（离线跳过：仅本地检索）", True, "offline")
         price_text = ((await page.text_content("#model-price")) or "").strip()
-        check("当前模型显示价格倍率", price_text in ("免费", "0.00x"), price_text)
+        if "云端已连接" in (llm_status or ""):
+            check("当前模型显示价格倍率", bool(price_text) and price_text not in ("—", "-"), price_text)
+        else:
+            check("当前模型显示价格倍率（离线跳过）", True, price_text or "offline")
         check("关于页免费/低价模型价目表", await page.locator("#about-models .model-price-item").count() >= 5,
               str(await page.locator("#about-models .model-price-item").count()))
 
@@ -277,7 +289,7 @@ async def main():
         except Exception:
             pass
         n_concepts = await page.locator(".concept-item").count()
-        check("概念卡列表 30 张", n_concepts == 30, str(n_concepts))
+        check("概念卡列表 28 张（30 张中 2 张元概念不展示）", n_concepts == 28, str(n_concepts))
         await page.click(".concept-item")
         check("概念详情标题渲染", bool((await page.text_content("#concept-detail h3") or "").strip()))
         check("概念详情字段 >= 10", await page.locator("#concept-detail .c-field").count() >= 10,

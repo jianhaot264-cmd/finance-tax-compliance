@@ -36,6 +36,20 @@ def ask(q):
         data=json.dumps({"q": q}).encode(), headers={"Content-Type": "application/json"})
     return json.loads(urllib.request.urlopen(req, timeout=60).read())["answer"]
 
+def lcs_ratio(a, b):
+    """最长公共子序列覆盖率：len(LCS)/len(a)。用于通道 B 的正交校验。"""
+    if not a:
+        return 0.0
+    a, b = a[:300], b[:3000]
+    prev = [0] * (len(b) + 1)
+    for ca in a:
+        cur = [0]
+        for j, cb in enumerate(b, 1):
+            cur.append(prev[j - 1] + 1 if ca == cb else max(prev[j], cur[-1]))
+        prev = cur
+    return prev[-1] / len(a)
+
+
 def main():
     ok = gap = checked = 0
     for q in CASES:
@@ -74,9 +88,45 @@ def main():
             ok += 1
         else:
             print(f"FAIL 引用不支撑: {q[:22]} | mode={mode} | {concl[:90]}")
-    print(f"机审：{ok}/{checked} 条结论获引用支撑"
-          f"（规则=关键实体覆盖，检索=原文子串；另有 {gap} 条诚实缺口回退不计入）")
-    return 0 if checked and ok + gap == checked else 1
+    print(f"通道A（实体覆盖/原文子串）：{ok}/{checked} 条结论获引用支撑"
+          f"（另有 {gap} 条诚实缺口回退不计入）")
+
+    # 通道 B（正交算法）：结论核心与引用条目的最长公共子序列覆盖率 ≥0.5
+    ok_b, diverge = 0, []
+    for q in CASES:
+        a = ask(q)
+        mode = a.get("mode")
+        concl = next((s.get("text", "") for s in a.get("sections", [])
+                      if s.get("type") == "conclusion"), "")
+        refs = [r for r in (a.get("refs") or []) if r in BY_ID]
+        if mode in ("calc", "clarify", "abstain") or not refs or "未直接给出" in concl:
+            continue
+        core = norm(re.sub(r"（依据.*$", "", re.sub(r"^对比两条相关条目[^：]*：", "", concl)))
+        if mode == "retrieval":
+            # 检索模式：结论必须是原文摘录 → LCS 覆盖率
+            best = max((lcs_ratio(core, entry_full(BY_ID[r])) for r in refs), default=0.0)
+            hit_b = best >= 0.5
+        else:
+            # 规则精编答案是综合改写 → 用数字/百分比的覆盖（与通道A的书名号实体正交）
+            nums = re.findall(r"\d+(?:\.\d+)?\s*[%‰]?|〔\d{4}〕\s*\d+\s*号", concl)
+            nums = [norm(x) for x in nums if len(norm(x)) >= 2][:8]
+            if not nums:
+                continue  # 结论无数字 → 通道 B 不适用，跳过（不计入分母）
+            cov = sum(1 for x in nums if any(x in entry_full(BY_ID[r]) for r in refs)) / len(nums)
+            best = cov
+            hit_b = cov >= 0.5
+        if hit_b:
+            ok_b += 1
+        else:
+            diverge.append((q, round(best, 2)))
+    print(f"通道B（检索=LCS≥0.5 / 规则=数字覆盖≥0.5）：{ok_b}/{checked} 条适用结论获引用支撑")
+    if diverge:
+        print("两通道分歧（需人工仲裁）：")
+        for q, r in diverge:
+            print(f"  - {q[:26]} | LCS={r}")
+    else:
+        print("两通道无分歧")
+    return 0 if checked and ok + gap == checked and ok_b == ok else 1
 
 if __name__ == "__main__":
     exit(main())

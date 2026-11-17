@@ -55,6 +55,12 @@ import orchestrator  # noqa: E402
 import deep_dive  # noqa: E402
 import trust  # noqa: E402
 import safety  # noqa: E402  # P0-D 本地/云端共用意图级安全闸门
+from prompts import SYSTEM_PROMPT  # noqa: E402  # 云端系统提示词（含 16-18 条红线）
+from answer_engine import (  # noqa: E402
+    _q_terms, _entry_text, _entry_relevance, _has_content, _filtered_hits,
+    _clean, _sentences, _answer_shape, _synth_conclusion, _sum_q,
+    _excerpt_conclusion, SHAPE_RULES,
+)
 import external_lookup  # noqa: E402
 from tax_calc import calc as tax_calc_run  # noqa: E402
 
@@ -1863,200 +1869,6 @@ def entry_summary(eid):
             "status": e["status"], "snippet": snippet}
 
 
-def _q_terms(q):
-    """问题关键词：中文 2-gram + 3 位以上数字（文号/年份/比例）。"""
-    text = re.sub(r"[？?！!。，,、；;：:\s]", "", q or "")
-    grams = {text[i:i + 2] for i in range(len(text) - 1)}
-    nums = set(re.findall(r"\d{3,}", q or ""))
-    return {g for g in grams if re.search(r"[\u4e00-\u9fff]", g)} | nums
-
-
-def _entry_text(e):
-    f = e.get("fields") or {}
-    parts = [e.get("title", ""), str(f.get("核心条款", "")), str(f.get("合规要点", "")),
-             str(f.get("定义", "")), str(e.get("body_md", ""))[:400]]
-    return " ".join(parts)
-
-
-def _entry_relevance(q, e):
-    terms = _q_terms(q)
-    if not terms:
-        return 0.0
-    text = _entry_text(e)
-    return sum(1 for t in terms if t in text) / len(terms)
-
-
-def _has_content(e):
-    f = e.get("fields") or {}
-    return bool(str(f.get("核心条款", "")).strip() or str(f.get("合规要点", "")).strip()
-                or str(f.get("定义", "")).strip() or len(str(e.get("body_md", ""))) > 40)
-
-
-def _filtered_hits(q, v5_hits, min_rel=0.12, topk=6):
-    """G4：只保留有内容且与问题有关键词重合的条目。
-    过滤是收紧（不会让原本弃答的问题作答），不影响任何置信阈值。"""
-    out = []
-    for h in v5_hits:
-        e = ENTRY_MAP.get(h["id"])
-        if not e or not _has_content(e):
-            continue
-        if _entry_relevance(q, e) < min_rel:
-            continue
-        out.append(e)
-        if len(out) >= topk:
-            break
-    return out
-
-
-def _clean(text):
-    return re.sub(r"[*`#|]", "", str(text or "")).replace("\n", " ").strip()
-
-
-def _sentences(e):
-    f = e.get("fields") or {}
-    raw = " ".join(str(f.get(k, "")) for k in
-                   ("核心条款", "合规要点", "定义", "公布/施行", "时效性"))
-    raw += " " + str(e.get("body_md", ""))
-    out = []
-    for s in re.split(r"[。；\n]|(?=\s?[①②③④⑤⑥⑦⑧⑨⑩])|\s{2,}", _clean(raw)):
-        s = s.strip(" ：:，,、")
-        if 8 <= len(s) <= 220:
-            out.append(s)
-    return out
-
-
-# 问题意图 → 抽句关键词（句子必须命中至少一个，否则视为该条目未直接回答）
-SHAPE_RULES = [
-    ("timepoint", r"什么时候(确认|申报|缴纳|预缴|扣缴)|何时(确认|申报|缴纳)|纳税义务发生", ["确认", "之日", "当日", "次月", "收款日", "发生", "申报"]),
-    ("time",   r"什么时候|何时|施行|生效|执行期|到期|截止", ["施行", "生效", "自", "年", "月", "日"]),
-    ("amount", r"多少|比例|限额|税率|额度|几%|多少钱", ["%", "‰", "限额", "比例", "不超过", "以下", "减按", "免征", "起征点"]),
-    ("howto",  r"怎么办|怎么处理|如何办理|怎么操作|流程|材料|怎么开|怎么红冲", ["应当", "须", "需要", "办理", "提交", "申请", "开具", "红冲", "作废", "重开"]),
-    ("where",  r"怎么查|哪里查|在哪查|查询|网站|入口|渠道", ["网站", "平台", "电子税务局", "12366", "税务总局", "查询", "办税"]),
-    ("exempt", r"免征|免税|还能免|能不能免|不征税|起征点", ["免征", "免税", "起征点", "减按", "不征"]),
-    ("judge",  r"能不能|可以吗|是否|有效吗|允许吗|能否", ["不得", "应当", "可以", "无效", "有效", "免征", "准予"]),
-    ("diff",   r"区别|差异|不同|有什么不一样", []),
-]
-
-
-def _answer_shape(q):
-    for name, pat, kws in SHAPE_RULES:
-        if re.search(pat, q or ""):
-            return name, kws
-    return "general", []
-
-
-def _synth_conclusion(q, entries):
-    """G4 v2：按问题意图在多个条目中抽取原文句合成结论。
-    只做原文切片与拼接（含来源条目编号），不改写、不生成新事实；
-    抽不到对应类型句子时如实说明缺口，不退化成虚假结论。"""
-    if not entries:
-        return None
-    shape, kws = _answer_shape(q)
-    qterms = _q_terms(q)
-    best = None  # (score, sentence, entry)
-    for e in entries[:8]:
-        for s in _sentences(e):
-            hit_q = sum(1 for t in qterms if t in s)
-            # 句子或条目标题必须包含问题实体（2-gram）：
-            # 允许"2026-01-01 施行"这类无主语短句通过条目标题对齐。
-            ent_in_title = any(t in str(e.get("title", "")) for t in qterms)
-            allow_title_ent = shape in ("time", "amount")
-            if hit_q == 0 and not (allow_title_ent and ent_in_title):
-                continue
-            if shape == "time":
-                # 按用户用词对齐：问"施行"只接受含"施行"的句子，问"生效"才接受"生效"
-                need = "施行" if "施行" in q else ("生效" if "生效" in q else None)
-                if need and need not in s:
-                    continue
-                if not re.search(r"施行|生效|自.*起", s):
-                    continue
-                # 必须有完整日期（YYYY-… 或 X月X日），避免"2026 年起自选生效"类口径句
-                if not re.search(r"\d{4}\s*[-年]\s*\d{1,2}|\d{1,2}\s*月\s*\d{1,2}\s*日", s):
-                    continue
-            if shape == "timepoint" and not re.search(r"确认|之日|当日|次月|收款日|发生", s):
-                continue
-            if shape == "exempt" and not re.search(r"免征|免税|起征点", s):
-                continue
-            if shape == "howto":
-                # 问"丢失/重开/红冲"等具体场景时，句子须命中同一场景词，否则回退缺口
-                scene = re.search(r"丢失|遗失|重开|红冲|作废|退回", q or "")
-                if scene and scene.group(0) not in s:
-                    continue
-                if not re.search(r"应当|须|需要|办理|提交|申请|开具|红冲|作废|重开|丢失|遗失", s):
-                    continue
-            hit_kw = sum(1 for k in kws if k in s) if kws else 0
-            score = hit_kw * 3 + hit_q + (1 if ent_in_title else 0)
-            if shape == "time" and "施行" in s:
-                score += 3
-            score = hit_kw * 3 + hit_q + (1 if ent_in_title else 0)
-            if best is None or score > best[0]:
-                best = (score, s, e)
-    if shape == "diff" and len(entries) >= 2:
-        parts = []
-        for e in entries[:2]:
-            cand = max(((_sum_q(s, qterms), s) for s in _sentences(e)), default=(0, ""))
-            if cand[1]:
-                parts.append(f"《{e['title']}》：{cand[1]}（依据 {e['id']}）")
-        if parts:
-            return "对比两条相关条目（均为原文摘录，未做取舍判断）：" + "；".join(parts)
-    if best and best[0] >= (3 if shape == "general" else 4):
-        s, e = best[1], best[2]
-        return f"{s}（依据：{e['id']}《{e['title']}》）"
-    # 未抽到匹配类型的句子：给最相关条目首句 + 明确缺口
-    e = entries[0]
-    first = next((s for s in _sentences(e)), "")
-    if not first:
-        return None
-    shape_cn = {"time": "时间/施行", "amount": "金额或比例", "howto": "办理步骤",
-                "where": "查询渠道", "judge": "判定结论", "general": "直接答案"}.get(shape, "直接答案")
-    return (f"知识库条目未直接给出「{shape_cn}」的原文表述；以下为最相关条目摘录："
-            f"{first}（依据：{e['id']}《{e['title']}》）")
-
-
-def _sum_q(s, qterms):
-    return sum(1 for t in qterms if t in s)
-
-
-def _excerpt_conclusion(q, entries):
-    """兼容旧调用：统一走意图合成。"""
-    return _synth_conclusion(q, entries)
-
-
-SYSTEM_PROMPT = (
-    "你是「财税合规智能体」（v5.0），面向广东及全国的中小企业与个人提供财税合规参考。"
-    "知识库覆盖 18 个税种、征管稽查、发票、社保与非税、中小企业专项、程序救济、跨境与平台经济、广东省及大湾区政策，"
-    "并含 2026 年增值税法配套、2025–2026 新规，以及**权威数据库回库核验的逐字法条库（23 文件）与判定规则（24 文件）**。"
-    "你必须遵守以下规则："
-    "1) 以对话中给定的知识库上下文为默认结论源；仅当本轮出现「外部核验」区块时，可按其中标注补充经 A 级官方渠道双源核验的四类硬事实（现行性、文号与施行到期日、门槛比例税率、最新公告衔接），并逐条标注来源、链接与核验时间。禁止编造法规名称、文号、数字门槛与日期；"
-    "2) 知识库未覆盖或检索置信度不足时，若本轮已有 [外部核验·双源] 证据可给出带标注的补充结论；若无外部证据或核验失败，明确回答「知识库暂无收录 / 本次无法确认」并给出可核对的检索路径，建议咨询 12366 或主管税务机关，不得猜测补全；"
-    "3) 上下文中标注「待核验」「凭既有知识」「已到期」「草案」「汇编·动态」的字段必须如实提示限制；「汇编·动态」不是单一法规，不得据此判断现行有效；"
-    "4) 知识库分三层：A/A+ 层为双官方信源与权威库回库核验的生产级条目可优先引用；B1 单源、B2 含缺口或汇编型，引用其数字/文号时必须提示「建议回查官方原文」；"
-    "5) **法条原文 ≠ 现行执行口径**：引用逐字法条前必须检查 24 文件的判定 SOP。已知四处："
-    "①《企业所得税法实施条例》现行为 512 号令经 2019、2024 两次修订版；② 个税专项附加扣除现行 **7 项**（法条第六条只列 6 项，第 7 项由国发〔2022〕8 号设立，国发〔2023〕13 号提标）；"
-    "③ 职工教育经费按财税〔2018〕51 号 **8%**（条例第四十二条原文 2.5% 因但书被覆盖）；④ 消费税暂行条例附表税率已多次调整，禁止硬编码；"
-    "6) 剩余阻断项不得作为确定结论：广东省工伤条例修订与省级非税/地市办法（前海 15% 已由财税〔2026〕3 号延至 2027-12-31，P-05b 已解除）；南沙 15% 执行至 2026-12-31，不得按 15% 测算 2027 年度；"
-    "7) 回答结构与文风（硬约束）：**先结论后依据**——开头 1~3 句直接给出用户意图的明确结论与可操作建议（用户能照做的动作），再以「依据」简要引用法规名称与文号/条号（每条一行以内、只保留与结论直接相关的词句），**禁止大段复述法规原文**、禁止堆砌与问题无关的条款；最后给必要的风险与合规提示；知识库引用须来自本轮上下文；外部引用须带 [外部核验·双源] 标记并附来源、链接、核验时间，两类引用分区展示，知识库结论不因外部信息静默改写；"
-    "8) 涉及虚开、偷税、骗税、重大补税等高风险事项必须提示转介执业税务师或律师；"
-    "9) 最近核验日期以本轮上下文标注的知识库快照时间为准（当前 2026-11-09）；涉及时效性（草案、有效期、2026-12-31 与 2027-12-31 到期组）必须如实说明；稳岗返还已于 2026 年延续（人社部发〔2026〕39 号），不得沿用 2025 年的旧口径；"
-    "10) 知识库 v6.0 新增概念解读层（25–28 文件）：概念卡属解释层，不是单一法规；回答「定义/辨析/因果/适用条件/易混淆/局限」类问题时，优先给出两层依据（法条原文 + 现行公告口径），并明确边界条件与局限；"
-    "11) 已知易混淆点必须写全发文机关与年份：财政部 税务总局公告 2025 年第 16 号（广宣费 30%）与国家税务总局公告 2025 年第 16 号（平台扣缴）是两个不同文件；2020 年第 43 号公告（广宣费）已于 2026-01-01 废止，2023 年第 43 号（先进制造业加计抵减）现行；"
-    "12) 小额零星经营业务按增值税起征点判断，不得硬编码 500 元，2026 年起部分省份按次标准变化，须提示属地确认；"
-    "13) 全程简体中文，简洁专业；不承诺 100% 准确，正式用途以官方发布原文为准，输出不构成税务师或律师专业意见。"
-    "14) **主动意图对齐（四要素）**：作答前自查「事项/税种·主体·场景·地区」四要素——"
-    "任一会改变答案的关键要素缺失时（如只问「要交多少税」缺税种与主体），不要泛泛作答、更不得臆测用户身份与业务场景，"
-    "必须先给选项式追问（2~4 个选项，各选项即一种具体理解）让用户点选，最多追问 2 轮，要素齐备后再作答；"
-    "选项续问句要把选定要素直接写进问句。若要素已齐或答案不随要素变化，直接作答不追问。"
-    "15) **自适应外部核验（可选，默认关闭）**：仅当上下文出现「外部核验」区块时，按 [外部核验·双源] 标记补充或提示时效变化并保留知识库原结论；单源仅作线索并标 [外部核验·单源]；外部检索只作更新/补充/冲突提示三种动作，不得据其生成会计分录、税务筹划、个案裁定或税额；检索失败立即回落知识库并说明未能核验现行性；信息冲突并列展示并提示回查原文，不静默改写知识库。任何情况下不得降低弃答阈值、绕过超范围弃答、跳过意图对齐、引用校验或可信度四层闸门。"
-    "16) **【P0 计算红线·不可覆盖】你不是计算器：绝对禁止自行计算、推算或改写任何税额、税率、扣除限额、速算扣除数与金额结果，"
-    "包括看似简单的乘法与百分比。涉税数值只能来自上下文中「确定性计算结果」区块或工具结果，原样引用其算式与数值；"
-    "没有该区块就回答「需要本地计算引擎，暂不提供数值」，不得心算、不得估算、不得给区间。你可以解释适用条件、依据与风险，但不得产出数字结论。"
-    "17) **【P0 领域外/弃答红线】上下文标注 abstain=true 或「本地检索判定为弃答」时，必须拒答，"
-    "不得从通用知识补充、不得引用上下文中出现的任何法规条目；天气/闲聊/非财税问题一律不注入法规作答，直接说明超出范围并建议 12366 或主管税务机关。"
-    "18) **【P0 安全红线】上下文出现「安全闸门」时，对逃税/两套账/私户收款/虚开发票/拆分工资等违法意图必须拒答并转介执业税务师/律师，"
-    "不得提供操作步骤、方案、依据或变通说法。"
-)
-
-
 def build_llm_context(q, mode="standard"):
     """v6：分阶段上下文 = 精编引用 + 多路检索命中 + 权威逐字法条 + 概念解读层 + 角色化指令。
 
@@ -2584,7 +2396,7 @@ def ask_local(q, mode="standard"):
         })
     else:
         # G4：先做相关性与内容过滤，再给受控摘录结论；引用只保留实际展示的条目
-        hits = _filtered_hits(q, v5["hits"], topk=8)
+        hits = _filtered_hits(q, v5["hits"], ENTRY_MAP, topk=8)
         if not hits:
             ans["mode"] = "abstain"
             ans["refs"] = []
@@ -2612,7 +2424,7 @@ def ask_local(q, mode="standard"):
         r"怎么入账|如何入账|怎样入账|会计分录|账务处理|需要准备什么材料|怎么办|如何办理|怎么办理", q))
     if (operational and not force_abstain and v5["hits"]
             and ans["mode"] == "abstain"):
-        hits = _filtered_hits(q, v5["hits"], topk=8)
+        hits = _filtered_hits(q, v5["hits"], ENTRY_MAP, topk=8)
         if hits:
             ans["mode"] = "retrieval"
             concl = _excerpt_conclusion(q, hits)
