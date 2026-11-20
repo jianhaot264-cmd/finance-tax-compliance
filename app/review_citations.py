@@ -119,7 +119,7 @@ def main():
             ok_b += 1
         else:
             diverge.append((q, round(best, 2)))
-    print(f"通道B（检索=LCS≥0.5 / 规则=数字覆盖≥0.5）：{ok_b}/{checked} 条适用结论获引用支撑")
+    print(f"通道B（检索=LCS≥0.5 / 规则=数字覆盖≥0.5）：{ok_b}/{ok_b + len(diverge)} 条适用结论获引用支撑（{checked - ok_b - len(diverge)} 条不适用已跳过）")
     if diverge:
         print("两通道分歧（需人工仲裁）：")
         for q, r in diverge:

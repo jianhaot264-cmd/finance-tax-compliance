@@ -93,7 +93,7 @@ cd app && python server.py 8777
 | `/api/checklist` | POST | 合规检查清单生成 |
 | `/api/business-cases` | GET | 业务事项结构化条目独立检索（?q=...；q 为空时列出全部 30 条并带 11 字段，供前端「业务事项」视图使用） |
 | `/api/health` | GET | 健康检查 |
-| `/api/kb` | GET | 知识库全量（472 条） |
+| `/api/kb` | GET | 知识库全量（474 条） |
 
 ```bash
 curl -X POST http://localhost:8777/api/ask \

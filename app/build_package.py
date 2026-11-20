@@ -22,7 +22,8 @@ DEFAULT_DST = os.path.join(os.path.dirname(ROOT), "finance-tax-compliance-local"
 
 APP_FILES = [
     "server.py", "answer_engine.py", "prompts.py", "safety.py", "gen_metrics.py",
-    "review_citations.py", "build_package.py", "add_entries_2026-11-16.py", "retrieval.py",
+    "review_citations.py", "gen_g4_signoff.py", "build_package.py",
+    "add_entries_2026-11-16.py", "retrieval.py",
     "trust.py", "orchestrator.py", "deep_dive.py", "reconcile.py", "checklist.py",
     "build_v5.py", "build_kb.py", "import_corpus.py", "eval_kb.py",
     "test_calc.py", "test_calc_nl.py", "test_safety.py", "test_context.py",
