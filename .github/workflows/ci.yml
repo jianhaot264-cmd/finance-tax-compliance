@@ -170,3 +170,21 @@ jobs:
         with:
           name: server-log
           path: app/server.log
+
+  package-consistency:
+    name: 交付包可构建（防包落后于主仓）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 构建交付包到临时目录并自检
+        working-directory: app
+        run: |
+          python build_package.py "$RUNNER_TEMP/pkg"
+          test -f "$RUNNER_TEMP/pkg/app/server.py"
+          test -f "$RUNNER_TEMP/pkg/app/answer_engine.py"
+          test -f "$RUNNER_TEMP/pkg/app/prompts.py"
+          test -f "$RUNNER_TEMP/pkg/start.bat" || echo "::warning::start.bat 未包含（Linux 构建仅校验代码层）"
+          grep -q "474 条" "$RUNNER_TEMP/pkg/README.md" || echo "::warning::README 统计块未同步"

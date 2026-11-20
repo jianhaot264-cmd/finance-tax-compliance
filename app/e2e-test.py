@@ -373,6 +373,7 @@ async def main():
             print("跳过清单（外部依赖不可用，非产品功能回归）：")
             for _n, _r in SKIPS:
                 print(f"  - {_n}：{_r}")
+            print("提示：如需验证云端链路，请确认 /cloud-config.js 已配置模型目录且 CDN 可达后重跑。")
         print("截图目录:", SHOT_DIR, flush=True)
         await browser.close()
         if passed != len(RESULTS):

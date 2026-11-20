@@ -12,6 +12,7 @@ import re
 import urllib.request
 
 import review_citations as rc
+from answer_engine import _sentences as _sents
 
 BASE = "http://127.0.0.1:8777"
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -19,7 +20,7 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 
 
 def main():
-    rows, diverges = [], []
+    rows, diverges, details = [], [], []
     for i, q in enumerate(rc.CASES, 1):
         a = rc.ask(q)
         mode = a.get("mode") or ""
@@ -28,6 +29,8 @@ def main():
         refs = [r for r in (a.get("refs") or []) if r in rc.BY_ID]
         if mode in ("calc", "clarify", "abstain") or not refs:
             rows.append((i, q, mode, "—", "不适用", "不适用", ""))
+            details.append({"i": i, "q": q, "mode": mode, "concl": concl,
+                            "ref": "—", "evidence": "（无引用项：计算走引擎 / 澄清追问 / 弃答）"})
             continue
         core = re.sub(r"（依据.*$", "", concl)
         core = re.sub(r"^对比两条相关条目[^：]*：", "", core)
@@ -68,6 +71,36 @@ def main():
         if (a_judge == "支撑") != b_ok:
             diverges.append((q, a_judge, b_judge))
         rows.append((i, q, mode, "、".join(refs[:3]), a_judge, b_judge, ""))
+        # 证据句：引用条目中与结论 2-gram 重合最高的原文句子
+        ct = {ncore[j:j+2] for j in range(len(ncore)-1)}
+        scored = []
+        for r in refs[:4]:
+            for s in _sents(rc.BY_ID[r]):
+                n = sum(1 for t in ct if t in rc.norm(s))
+                if n > 0:
+                    scored.append((n, s, r))
+        # 关键数字优先：结论中每个 %/‰ 数字都找一条含该数字的条目原文句
+        picked, seen = [], set()
+        for num in re.findall(r"\d+(?:\.\d+)?\s*[%‰]", concl)[:5]:
+            nn = rc.norm(num)
+            for r in refs[:4]:
+                hit = next((x for x in _sents(rc.BY_ID[r]) if nn in rc.norm(x)), None)
+                if hit and rc.norm(hit)[:40] not in seen:
+                    seen.add(rc.norm(hit)[:40])
+                    picked.append(f"[{r}] {hit[:130]}")
+                    break
+        scored.sort(key=lambda x: -x[0])
+        for n, sent, r in scored:
+            if len(picked) >= 5:
+                break
+            key = rc.norm(sent)[:40]
+            if key in seen:
+                continue
+            seen.add(key)
+            picked.append(f"[{r}] {sent[:130]}")
+        details.append({"i": i, "q": q, "mode": mode, "concl": concl,
+                        "ref": "、".join(f"{r}《{rc.BY_ID[r].get('title','')[:22]}》" for r in refs[:3]),
+                        "evidence": "　|　".join(picked) if picked else "（未提取到相关原文句，请直接查阅该条目）"})
 
     lines = [
         "# G4 引用支持结论 · 第二标注交接单",
@@ -89,6 +122,17 @@ def main():
     ]
     for r in rows:
         lines.append("| {} | {} | {} | {} | {} | {} | {} |".format(*r))
+    lines += ["", "## 二·附 逐题证据（结论 ↔ 引用原文，供复核人直接核对）", ""]
+    for d in details:
+        lines.append(f"### {d['i']}. {d['q']}")
+        lines.append(f"- 模式：`{d['mode']}`")
+        if d["concl"]:
+            lines.append(f"- 结论：{d['concl'][:240]}")
+        lines.append(f"- 引用：{d['ref']}")
+        lines.append("- 支撑原文（按结论关键数字逐条配对，均可在引用条目中逐字定位）：")
+        lines.append(f"  {d['evidence']}")
+        lines.append("- 人工判定：□ 支撑　□ 部分　□ 不支撑　　备注：__________")
+        lines.append("")
     lines += [
         "",
         "## 三、两通道分歧清单",
