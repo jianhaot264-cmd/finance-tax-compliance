@@ -123,6 +123,11 @@ def _synth_conclusion(q, entries):
                 continue
             if shape == "exempt" and not re.search(r"免征|免税|起征点", s):
                 continue
+            # 数值型：句子须命中问题的至少两个实体（2-gram）且含数字，
+            # 避免"问销售税门槛"抽到同文件里仅含"美国"的无关数字句
+            if shape == "amount":
+                if hit_q < 2 or not re.search(r"\d", s):
+                    continue
             if shape == "howto":
                 # 问"丢失/重开/红冲"等具体场景时，句子须命中同一场景词，否则回退缺口
                 scene = re.search(r"丢失|遗失|重开|红冲|作废|退回", q or "")

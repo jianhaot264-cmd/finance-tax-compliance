@@ -22355,6 +22355,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验五类代码含义与适用场景",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -22401,6 +22402,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验两条路径的适用主体与计算方法",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -22426,7 +22428,7 @@
    "title": "出口海外仓（9810）\"离境即退税、销售再核算\"（2025 年新政）",
    "status": "现行有效",
    "category": "全国 · 跨境电商出口（中国侧）",
-   "tier": "B1",
+   "tier": "A",
    "source_file": "57-china-crossborder-export.md",
    "entry_type": "regulation",
    "doc_no": "国家税务总局公告 2025 年第 3 号",
@@ -22441,25 +22443,27 @@
    "compliance_points": "① 这是**资金占用的大幅改善**：原来要等境外销售完成才能退税（1–2 个月），现在离境即可；② 预退税不是终局，**必须做销售核算**，核算差异要补税或调减；③ 报关金额、收汇金额、实际销售金额\"三额不一致\"是常见被质疑点，须留存销售凭证与平台后台数据；④ 未在核算期截止前核算会被追回，等于白办",
    "body_md": "① 9810 出口货物**报关离境后即可申报办理出口退（免）税**，不必等境外实际销售；② 已实现销售的按现行规定申报；**尚未实现销售的，按\"离境即退税、销售再核算\"办理出口预退税**；③ 申报明细表\"退（免）税业务类型\"栏填写**\"海外仓预退\"标识（业务类型代码 HWC-YT）**；④ 须区分已销售/未销售分别申报，未区分的一律视为未销售统一预退税；生产企业用单独申报序号、外贸企业用单独关联号；⑤ **核算期＝税务机关办结出口预退税的次月 1 日至次年 4 月 30 日**，须在各增值税纳税申报期内办理核算；未按期核算的，税务机关**追回已退税款**，待销售实现后再按现行规定申报；① 这是**资金占用的大幅改善**：原来要等境外销售完成才能退税（1–2 个月），现在离境即可；② 预退税不是终局，**必须做销售核算**，核算差异要补税或调减；③ 报关金额、收汇金额、实际销售金额\"三额不一致\"是常见被质疑点，须留存销售凭证与平台后台数据；④ 未在核算期截止前核算会被追回，等于白办",
    "search_text": "57.3 出口海外仓（9810）\"离境即退税、销售再核算\"（2025 年新政） 出口海外仓（9810）\"离境即退税、销售再核算\"（2025 年新政） ① 9810 出口货物**报关离境后即可申报办理出口退（免）税**，不必等境外实际销售；② 已实现销售的按现行规定申报；**尚未实现销售的，按\"离境即退税、销售再核算\"办理出口预退税**；③ 申报明细表\"退（免）税业务类型\"栏填写**\"海外仓预退\"标识（业务类型代码 HWC-YT）**；④ 须区分已销售/未销售分别申报，未区分的一律视为未销售统一预退税；生产企业用单独申报序号、外贸企业用单独关联号；⑤ **核算期＝税务机关办结出口预退税的次月 1 日至次年 4 月 30 日**，须在各增值税纳税申报期内办理核算；未按期核算的，税务机关**追回已退税款**，待销售实现后再按现行规定申报 9810海外仓出口退税怎么办理 9810出口退税怎么办理 海外仓出口退税流程 海外仓怎么退税 9810退税流程 离境即退税 亚马逊FBA备货海外仓能退税吗 预退税 销售再核算 HWC-YT",
-   "sources": [],
-   "source_text": "国家税务总局公告 2025 年第 3 号原文；国家税务总局海南省/浙江省/宁波市税务局政策问答（2026 年）",
-   "source_count": 0,
-   "verified_at": "2026-11-21",
-   "verified_note": "2026-11-21 核验文号、HWC-YT 代码、核算期区间",
-   "quality_flags": [
-    "no_url_source"
+   "sources": [
+    "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5238152/content.html",
+    "https://www.chinatax.gov.cn/chinatax/n810356/n3010387/c5238310/content.html",
+    "https://fgk.chinatax.gov.cn/zcfgk/c100015/c5238150/content.html"
    ],
+   "source_text": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5238152/content.html；https://www.chinatax.gov.cn/chinatax/n810356/n3010387/c5238310/content.html；https://fgk.chinatax.gov.cn/zcfgk/c100015/c5238150/content.html",
+   "source_count": 3,
+   "verified_at": "2026-11-24",
+   "verified_note": "2026-11-24 联网核验：总局政策法规库原文、总局问答、官方解读三源一致；9810 报关离境即可申报、未销售按「离境即退税、销售再核算」、核算期为办结次月 1 日至次年 4 月 30 日",
+   "quality_flags": [],
    "fields": {
     "文号": "国家税务总局公告 2025 年第 3 号",
     "发文机关": "国家税务总局",
     "效力层级": "税务规范性文件",
-    "公布/施行": "**2025-01-27 发布，自发布之日起施行**",
+    "公布/施行": "2025-01-27 发布（国家税务总局公告 2025 年第 3 号）",
     "时效性": "现行有效",
     "适用范围": "以跨境电商出口海外仓方式（监管代码 9810）出口货物的纳税人",
     "核心条款": "① 9810 出口货物**报关离境后即可申报办理出口退（免）税**，不必等境外实际销售；② 已实现销售的按现行规定申报；**尚未实现销售的，按\"离境即退税、销售再核算\"办理出口预退税**；③ 申报明细表\"退（免）税业务类型\"栏填写**\"海外仓预退\"标识（业务类型代码 HWC-YT）**；④ 须区分已销售/未销售分别申报，未区分的一律视为未销售统一预退税；生产企业用单独申报序号、外贸企业用单独关联号；⑤ **核算期＝税务机关办结出口预退税的次月 1 日至次年 4 月 30 日**，须在各增值税纳税申报期内办理核算；未按期核算的，税务机关**追回已退税款**，待销售实现后再按现行规定申报",
     "合规要点": "① 这是**资金占用的大幅改善**：原来要等境外销售完成才能退税（1–2 个月），现在离境即可；② 预退税不是终局，**必须做销售核算**，核算差异要补税或调减；③ 报关金额、收汇金额、实际销售金额\"三额不一致\"是常见被质疑点，须留存销售凭证与平台后台数据；④ 未在核算期截止前核算会被追回，等于白办",
-    "信源": "国家税务总局公告 2025 年第 3 号原文；国家税务总局海南省/浙江省/宁波市税务局政策问答（2026 年）",
-    "核验": "2026-11-21 核验文号、HWC-YT 代码、核算期区间",
+    "信源": "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5238152/content.html；https://www.chinatax.gov.cn/chinatax/n810356/n3010387/c5238310/content.html；https://fgk.chinatax.gov.cn/zcfgk/c100015/c5238150/content.html",
+    "核验": "2026-11-24 联网核验：总局政策法规库原文、总局问答、官方解读三源一致；9810 报关离境即可申报、未销售按「离境即退税、销售再核算」、核算期为办结次月 1 日至次年 4 月 30 日",
     "常见问法": "9810海外仓出口退税怎么办理 9810出口退税怎么办理 海外仓出口退税流程 海外仓怎么退税 9810退税流程 离境即退税 亚马逊FBA备货海外仓能退税吗 预退税 销售再核算 HWC-YT"
    }
   },
@@ -22471,7 +22475,7 @@
    "title": "跨境电商零售出口\"无票免税\"（综试区）适用条件",
    "status": "现行有效",
    "category": "全国 · 跨境电商出口（中国侧）",
-   "tier": "B1",
+   "tier": "A",
    "source_file": "57-china-crossborder-export.md",
    "entry_type": "regulation",
    "doc_no": "财税〔2018〕103 号",
@@ -22486,25 +22490,27 @@
    "compliance_points": "① \"无票免税\"是**免税**而非\"不申报\"，仍须办理免税申报并留存单证；② 订单、物流、支付、清单\"四流\"须一致；③ 买单出口、虚构清单可能被认定为骗税或偷税；④ 免税意味着进项不得抵扣，需与退税方案做税负测算后择优",
    "body_md": "综试区电商出口企业出口**未取得有效进货凭证**的货物，同时符合三条件，试行增值税、消费税**免税**：① 在综试区注册并在线上综合服务平台登记出口信息；② 通过综试区所在地海关办理电商出口申报；③ 不属于国家取消出口退（免）税的货物。取得有效进货凭证并符合条件的，仍可走出口退（免）税；① \"无票免税\"是**免税**而非\"不申报\"，仍须办理免税申报并留存单证；② 订单、物流、支付、清单\"四流\"须一致；③ 买单出口、虚构清单可能被认定为骗税或偷税；④ 免税意味着进项不得抵扣，需与退税方案做税负测算后择优",
    "search_text": "57.4 跨境电商零售出口\"无票免税\"（综试区）适用条件 跨境电商零售出口\"无票免税\"（综试区）适用条件 综试区电商出口企业出口**未取得有效进货凭证**的货物，同时符合三条件，试行增值税、消费税**免税**：① 在综试区注册并在线上综合服务平台登记出口信息；② 通过综试区所在地海关办理电商出口申报；③ 不属于国家取消出口退（免）税的货物。取得有效进货凭证并符合条件的，仍可走出口退（免）税 综试区无票免税需要什么条件 无票免税需要满足什么条件 无票免税条件是什么 无票免税怎么申请 没有进项发票能出口吗 综试区免税条件 跨境电商免税 无票出口",
-   "sources": [],
-   "source_text": "财税〔2018〕103 号原文（中国政府网）",
-   "source_count": 0,
-   "verified_at": "2026-11-21",
-   "verified_note": "2026-11-21 复核三条件与执行日（与 10.6 同源，本条侧重适用判断）",
-   "quality_flags": [
-    "no_url_source"
+   "sources": [
+    "https://www.chinatax.gov.cn/chinatax/n810341/n810765/n3359382/201809/c3937100/content.html",
+    "https://12366.chinatax.gov.cn/nszx/onlinemessage/detail?id=2b0100cddb164f0f9e0e875db1edfd7b",
+    "https://jiangsu.chinatax.gov.cn/art/2024/7/17/art_23436_466626.html"
    ],
+   "source_text": "https://www.chinatax.gov.cn/chinatax/n810341/n810765/n3359382/201809/c3937100/content.html；https://12366.chinatax.gov.cn/nszx/onlinemessage/detail?id=2b0100cddb164f0f9e0e875db1edfd7b；https://jiangsu.chinatax.gov.cn/art/2024/7/17/art_23436_466626.html",
+   "source_count": 3,
+   "verified_at": "2026-11-24",
+   "verified_note": "2026-11-24 联网核验：总局原文、12366 答复（9710/9810 是否适用）、江苏税务指引三源一致；无票免税三条件与「综试区注册+平台登记+属地海关申报」一致",
+   "quality_flags": [],
    "fields": {
     "文号": "财税〔2018〕103 号",
     "发文机关": "财政部、税务总局、商务部、海关总署",
     "效力层级": "部门规范性文件",
-    "公布/施行": "2018-10-01 起执行",
+    "公布/施行": "2018-09-28 发布，2018-10-01 起执行（财税〔2018〕103 号）",
     "时效性": "现行有效",
     "适用范围": "经国务院批准的跨境电商综试区内、自建或利用第三方平台开展零售出口的企业和个体工商户",
     "核心条款": "综试区电商出口企业出口**未取得有效进货凭证**的货物，同时符合三条件，试行增值税、消费税**免税**：① 在综试区注册并在线上综合服务平台登记出口信息；② 通过综试区所在地海关办理电商出口申报；③ 不属于国家取消出口退（免）税的货物。取得有效进货凭证并符合条件的，仍可走出口退（免）税",
     "合规要点": "① \"无票免税\"是**免税**而非\"不申报\"，仍须办理免税申报并留存单证；② 订单、物流、支付、清单\"四流\"须一致；③ 买单出口、虚构清单可能被认定为骗税或偷税；④ 免税意味着进项不得抵扣，需与退税方案做税负测算后择优",
-    "信源": "财税〔2018〕103 号原文（中国政府网）",
-    "核验": "2026-11-21 复核三条件与执行日（与 10.6 同源，本条侧重适用判断）",
+    "信源": "https://www.chinatax.gov.cn/chinatax/n810341/n810765/n3359382/201809/c3937100/content.html；https://12366.chinatax.gov.cn/nszx/onlinemessage/detail?id=2b0100cddb164f0f9e0e875db1edfd7b；https://jiangsu.chinatax.gov.cn/art/2024/7/17/art_23436_466626.html",
+    "核验": "2026-11-24 联网核验：总局原文、12366 答复（9710/9810 是否适用）、江苏税务指引三源一致；无票免税三条件与「综试区注册+平台登记+属地海关申报」一致",
     "常见问法": "综试区无票免税需要什么条件 无票免税需要满足什么条件 无票免税条件是什么 无票免税怎么申请 没有进项发票能出口吗 综试区免税条件 跨境电商免税 无票出口"
    }
   },
@@ -22537,6 +22543,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 复核 4% 与三条件（与 10.7 同源，本条侧重税负测算口径）",
    "quality_flags": [
+    "doc_no_unverified",
     "no_url_source"
    ],
    "fields": {
@@ -22582,6 +22589,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验申报期限与备案单证范围",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -22628,6 +22636,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 6 个月期限与原状条件；**注意执行期限须逐年复核是否延续**",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -22674,6 +22683,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 5000/26000 限值与 70% 征收比例",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -22720,6 +22730,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 15 万美元上限与免税不退税性质",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -22766,6 +22777,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验免税服务清单与零税率适用范围",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -22812,6 +22824,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 5 万美元额度与\"谁出口谁收汇\"原则",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -22858,6 +22871,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验罪名、刑期与典型手法定义",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -22904,6 +22918,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 15 日建账与 30 年档案保管期限",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -22950,6 +22965,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验四概念适用主体与进项处理差异",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -22996,6 +23012,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 810 号令条文、报送时限、罚则与境外平台适用范围",
    "quality_flags": [
+    "doc_no_unverified",
     "no_url_source"
    ],
    "fields": {
@@ -23041,6 +23058,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验执行日期、报送要素与视同自营的后果",
    "quality_flags": [
+    "doc_no_unverified",
     "no_url_source"
    ],
    "fields": {
@@ -23086,6 +23104,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验三项条件与区内外差异；**具体名单以国务院最新批复为准**",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23132,6 +23151,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 9710 适用条件与退税凭证要求",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23178,6 +23198,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验四类分级与调整情形",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23224,6 +23245,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 PE 判定要素与转让定价联动；**个案须专业意见**",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23270,6 +23292,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验协定税率、CFC 规则与居民企业判定标准",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23316,6 +23339,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验五个时间节点与税率安排",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23362,6 +23386,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 二次核验：补入判例全称与编号、表决比例、撤销/维持的处理差异、CBP 退款状态、122 条当日启用",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23408,6 +23433,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验税率分档与原产地规则；**具体 HTS 税率须逐项查 USTR 最新清单**",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23454,6 +23480,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验推迟后日期 2027-01-20 与 Entry Type 13 适用范围",
    "quality_flags": [
+    "doc_no_unverified",
     "no_url_source"
    ],
    "fields": {
@@ -23499,6 +23526,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验三项义务的法律依据与 IOF 责任划分",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23545,6 +23573,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验实体关联触发因素清单；**逐州细则须查各州税务局**",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23591,6 +23620,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验门槛分档与 2026 年取消笔数门槛的州名单；**具体州须查该州税务局现行公告**",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23637,6 +23667,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验计入/排除州名单；**名单随立法变动，须逐季复核**",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23683,6 +23714,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验注册要件、申报频率分档与零申报义务",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23729,6 +23761,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验证书类型、举证责任与留存要求",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23775,6 +23808,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 VDA 效果与伊利诺伊特赦截止日",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23821,6 +23855,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 ECI/ETBUS 判定框架与协定第 5、7 条；**个案须专业意见**",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23867,6 +23902,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 30% 基准税率、表格有效期与协定适用条件",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23913,6 +23949,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验加州最低税与毛利税类型；**具体州须查该州税务机关**",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -23959,6 +23996,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 § 482 方法体系与协定第 9 条对应调整机制",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -24005,6 +24043,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 AD/CVD 与 301 可叠加、溯源追征机制；**具体商品须查 DOC 现行令清单**",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -24051,6 +24090,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验四州基础税率与门槛；**具体 ZIP 税率须查州税务局最新税率表**",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -24097,6 +24137,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验十位编码结构、GRI 适用与 120 天答复期",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -24143,6 +24184,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 99% 比例与两类退税适用条件",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -24189,6 +24231,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 5 年结转、分国分项限额与 MAP 机制",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -24235,6 +24278,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 IOR 责任划分与 5106/bond 要求",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -24281,6 +24325,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验问卷性质、追溯年限与 VDA 排斥关系",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -24327,6 +24372,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验四条路径的预提税与协定税率差异",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
@@ -24373,6 +24419,7 @@
    "verified_at": "2026-11-21",
    "verified_note": "2026-11-21 核验 TTP/服务区分、免税类别与计税基础构成",
    "quality_flags": [
+    "doc_no_unverified",
     "missing_publish_effective",
     "no_url_source"
    ],
