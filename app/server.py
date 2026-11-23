@@ -41,7 +41,11 @@ if os.path.basename(os.path.dirname(BASE)) == "finance-tax-compliance-local" and
         BASE = _PKG_APP
         STATIC = os.path.join(BASE, "static")
 
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8777
+_ENV_PORT = os.environ.get("PORT")
+PORT = int(_ENV_PORT) if _ENV_PORT else (int(sys.argv[1]) if len(sys.argv) > 1 else 8777)
+# 云端发布平台通过 PORT 环境变量注入端口，并要求绑定 0.0.0.0；
+# 本地直接运行时保持仅回环地址，避免把服务暴露到局域网。
+BIND_HOST = "0.0.0.0" if _ENV_PORT else "127.0.0.1"
 
 # ---------------------------------------------------------------- load kb
 with open(os.path.join(BASE, "kb.json"), "r", encoding="utf-8") as f:
@@ -790,7 +794,7 @@ RULES = [
         "tips": ["免税仍需办理免税申报并留存订单、物流、支付、清单等单证，四流须一致",
                  "核定征收须经税务机关鉴定，不能自行按 4% 申报；4% 是应税所得率，不是税负率",
                  "买单出口、虚构清单可能被认定为骗税或偷税"],
-        "refs": ["10-10.6", "10-10.7", "06-1"],
+        "refs": ["57-57.4", "57-57.5", "34-34.5", "10-10.6", "10-10.7", "06-1"],
     },
     {
         "id": "platform-withholding", "kw": ["主播个税", "直播打赏", "平台扣缴", "劳务报酬预扣", "达人佣金", "平台从业人员", "主播收入"],
@@ -2281,6 +2285,16 @@ def business_case_context(q, topk=3, floor_abs=4.0, floor_norm=0.7):
     }
 
 
+# 跨境电商/美国市场领域路由：该领域知识库条目（57/58）较新，
+# 规则答案库的关键词打分机制（长度累加、无覆盖率阈值）容易被「美国」「免税」等短词误触发，
+# 导致泛化规则抢答并完全跳过检索。此正则命中的问题强制走检索通道。
+CROSSBORDER_RE = re.compile(
+    r"跨境电商|海外仓|9810|9610|9710|1210|1039|de\s*minimis|"
+    r"销售税|nexus|FBA|亚马逊|独立站|清关|反倾销|双反|Section\s*301|"
+    r"买单出口|退运|无票免税|综试区|离境即退税|W-8BEN|1120-F|ECI|ETBUS"
+)
+
+
 def ask_local(q, mode="standard"):
     """v6：**计算类问题 → 确定性计算引擎（LLM 不出数值）**；
     其余走规则精编 → 检索兜底 → 弃答 → 五阶段编排 → 深度解读。"""
@@ -2342,6 +2356,9 @@ def ask_local(q, mode="standard"):
             sc = sum(len(k) for k in r["kw"] if k in q)
             if sc > best_score:
                 best_rule, best_score = r, sc
+    # 跨境电商/美国领域：强制走检索，避免泛化规则抢答
+    if best_rule and CROSSBORDER_RE.search(q):
+        best_rule = None
     # v6：不可完成意图优先弃答（即使命中泛化规则，也不硬答穷举/无数据精算）
     force_abstain = ""
     if EXHAUSTIVE_RE.search(q):
@@ -2830,7 +2847,7 @@ def main():
         except Exception:
             pass  # 无实例或不可达 → 继续启动
     try:
-        srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        srv = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
     except OSError as ex:
         print("[error] 端口 %d 无法绑定（可能已被其他进程占用）：%s" % (PORT, ex))
         print("[hint]  先访问 http://localhost:%d/api/health 确认是否已有服务；"

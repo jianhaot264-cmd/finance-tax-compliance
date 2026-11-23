@@ -43,7 +43,10 @@ DOMAIN_RE = re.compile(
     r"准则|分录|科目|结转|折旧|摊销|利润|收入|成本|费用|工资|薪酬|年终奖|劳务|"
     r"股息|红利|合伙|独资|个体户|股东|注册资本|裁定|处罚|听证|许可|备案|登记|"
     r"一般纳税人|小规模|企业所得税|个人所得税|车船|资源|环保|耕地|烟叶|土地增值|"
-    r"附加|城建|吨税|购置税|企业所得税|汇缴|清缴|基数|缴费人|征收率|税率|起征点|免征额")
+    r"附加|城建|吨税|购置税|企业所得税|汇缴|清缴|基数|缴费人|征收率|税率|起征点|免征额|"
+    # 跨境电商/美国市场（57/58 主题）：代码与专有术语也算领域内
+    r"9610|9710|9810|1210|1039|海外仓|无票免税|综试区|离境即退税|销售税|nexus|FBA|"
+    r"亚马逊|独立站|清关|反倾销|双反|de\s*minimis|W-8BEN|1120-F|ETBUS|ECI")
 
 # 内置兜底同义词；运行时会与数据库 alias 表合并
 BUILTIN_ALIAS = {
@@ -177,6 +180,15 @@ class Retriever:
             if short in q and full not in q:
                 terms.append(full)
         numbers = NUM_RE.findall(q)
+        # 数字代码与中文混写（如「9610和9710和9810有什么区别」）时整句会被当成一个词，
+        # 导致 overlap=0 误判弃答。按连接词切出子串，并把数字代码单独作为检索词。
+        # 仅对含 3 位以上数字代码、且用连接词并列的提问切分；
+        # 不按空格切（避免「512 号令 2008 版吗」被拆成噪声词，挤掉正确条目）。
+        if len(q) > 6 and re.search(r"\d{3,}", q):
+            for part in re.split(r"[和与及、/／,，]+", q):
+                part = part.strip("？?。！!；;：: ")
+                if len(part) >= 2 and part != q and not re.search(r"[吗呢吧么]$", part):
+                    terms.append(part)
         # 去停用词后的检索词（保留原串用于精确匹配）
         return {"original": q, "terms": list(dict.fromkeys(terms)), "numbers": numbers}
 
@@ -280,10 +292,20 @@ class Retriever:
         }
 
     def _query_overlap(self, q, title):
-        """实义词覆盖率：去掉停用词后，问题汉字在标题中的命中比例。"""
+        """实义词覆盖率：去掉停用词后，问题汉字在标题中的命中比例；
+        代码类问题（如「9610和9710有什么区别」）汉字极少，改以数字代码覆盖为主。"""
         qs = {c for c in HAN_RE.findall(q) if c not in STOP}
         ts = set(HAN_RE.findall(title or ""))
-        return len(qs & ts) / max(1, len(qs))
+        han = len(qs & ts) / max(1, len(qs))
+        qn = {n for n in NUM_RE.findall(q) if len(n) >= 3}
+        if not qn:
+            return han
+        tn = set(NUM_RE.findall(title or ""))
+        num_cov = len(qn & tn) / len(qn)
+        # 汉字极少（代码类提问）：数字覆盖直接决定覆盖率
+        if len(qs) <= 8:
+            return max(han, num_cov)
+        return max(han, 0.5 * num_cov)
 
     def _confidence(self, hits, q):
         if not hits:

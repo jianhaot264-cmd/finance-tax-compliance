@@ -30,7 +30,7 @@ def post(path, payload, timeout=45):
 
 print("=== 1. 端点可用性 ===", flush=True)
 meta = get("/api/meta", 10)
-ck("/api/meta", str(meta.get("kb_version", "")).startswith("v15") and int(meta.get("entries", 0)) >= 470, f"{meta.get('kb_version')}/{meta.get('entries')}")
+ck("/api/meta", bool(re.match(r"v1[5-9]", str(meta.get("kb_version", "")))) and int(meta.get("entries", 0)) >= 470, f"{meta.get('kb_version')}/{meta.get('entries')}")
 h = get("/api/health", 10)
 ck("/api/health", h.get("ok") is True, h)
 kb = get("/api/kb", 20)

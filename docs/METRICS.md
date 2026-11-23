@@ -48,5 +48,5 @@ python gen_metrics.py            # 重新生成 README 统计块
 
 ## 四、数字单一事实源
 
-README 的统计块由 `app/gen_metrics.py` 从 `kb.json` / `server.py` / SQLite 生成（当前 474 条 / 109 规则）；
+README 的统计块由 `app/gen_metrics.py` 从 `kb.json` / `server.py` / SQLite 生成（当前 519 条 / 109 规则）；
 其余指标以本报告 + `reports/final-<date>.md` 的当次命令输出为准。历史报告（v9–v15 交接单）不得作为当前口径引用。
