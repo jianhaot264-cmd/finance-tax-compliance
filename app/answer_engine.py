@@ -9,6 +9,13 @@
 import re
 
 
+try:
+    from semantic import expand as _sem_expand
+except Exception:  # 语义图缺失时降级，不影响主流程
+    def _sem_expand(_q, limit=6):
+        return []
+
+
 def _q_terms(q):
     """问题关键词：中文 2-gram + 3 位以上数字（文号/年份/比例）。"""
     text = re.sub(r"[？?！!。，,、；;：:\s]", "", q or "")
@@ -20,6 +27,7 @@ def _q_terms(q):
 def _entry_text(e):
     f = e.get("fields") or {}
     parts = [e.get("title", ""), str(f.get("核心条款", "")), str(f.get("合规要点", "")),
+             str(f.get("常见问法", "")), str(f.get("适用范围", "")),
              str(f.get("定义", "")), str(e.get("body_md", ""))[:400]]
     return " ".join(parts)
 
@@ -100,7 +108,8 @@ def _synth_conclusion(q, entries):
     shape, kws = _answer_shape(q)
     qterms = _q_terms(q)
     best = None  # (score, sentence, entry)
-    for e in entries[:8]:
+    cands = []   # 全部候选：(score, 序号, 句子, 条目)，用于「主规则优先」二次选择
+    for _rank, e in enumerate(entries[:8]):
         for s in _sentences(e):
             hit_q = sum(1 for t in qterms if t in s)
             # 句子或条目标题必须包含问题实体（2-gram）：
@@ -137,9 +146,46 @@ def _synth_conclusion(q, entries):
             # 场景对齐加权：问赊销/分期时，"分期收款/收款日"句优先
             if re.search(r"赊销|分期", q or "") and re.search(r"分期收款|收款日", s):
                 score += 3
-            score = hit_kw * 3 + hit_q + (1 if ent_in_title else 0)
+            # 检索排名与标题命中同时参与打分：避免靠后条目的长句凭关键词数量压过第一名
+            # 另：同一句若出自「核心条款」（事实条款）优先于「合规要点」（建议性提示）
+            # 注意：核心条款常含 **加粗** 等 Markdown 标记，而句子经 _clean 已去标记。
+            # 必须先 _clean 再比对，否则「核心条款句」判定恒为 False（HTS 题曾因此误选争议救济句）。
+            _core_txt = _clean(str((e.get("fields") or {}).get("核心条款", ""))).replace(" ", "")
+            _is_core = bool(_core_txt) and (s.replace(" ", "") in _core_txt)
+            # 排名主导：结论句优先取自检索首位条目，避免靠后条目凭关键词数量跨条目抢句
+            score = (hit_kw * 3 + hit_q
+                     + (4 if ent_in_title else 0)
+                     + (8 if _rank == 0 else (4 if _rank == 1 else 0))
+                     - _rank * 0.4
+                     + (3 if _is_core else 0))
+            # 事实型「什么/哪些」问题：含判例、文号、法条号等可核验标识的句子优先，
+            # 避免把「建议/风险提示」类句子当成事实结论
+            if shape == "general" and re.search(r"什么|哪些|哪几", q or ""):
+                if re.search(r"[A-Za-z][A-Za-z.&'\- ]{3,}|第[一二三四五六七八九十百零\d]+条"
+                             r"|\d{4}\s*年?\s*第?\s*\d+\s*号|§", s):
+                    score += 2
+            # 义务型提问（「需要报吗/要不要申报/是否必须登记」）：优先含义务表述的句子，
+            # 避免答成「原则/口径」而漏掉「仍然必须申报」这一关键结论
+            if re.search(r"(需要|要不要|是否|必须|用不用).{0,8}(报|申报|登记|备案|缴纳|缴)"
+                         r"|要报吗|该报吗|要不要报|用不用报|不报会", q or ""):
+                score += 3 if re.search(r"须|应当|应当|义务|必须|不免|不得免除|即使", s) else -3
+            # 问税率/比例/费率：句子须含百分数，否则降权（避免答成门槛金额、税基口径等）
+            if shape == "amount" and re.search(r"税率|比例|费率|百分比", q or ""):
+                score += 4 if re.search(r"\d+(?:\.\d+)?\s*[%％]", s) else -4
+            cands.append((score, len(cands), s, e))
             if best is None or score > best[0]:
                 best = (score, s, e)
+    # 主规则优先（2026-11-22）：同一条目内，若更靠前的句子与最高分相差 ≤2.5，
+    # 视为「主条款」优先。条款列表的顺序本身承载语义（① 是主规则，⑤ 多是细节/期限），
+    # 避免细节句因多命中一个意图词而顶掉主规则（9810 题曾因此答成「核算期」）。
+    if cands and best:
+        _top = max(c[0] for c in cands)
+        _be = best[2]
+        _pool = [c for c in cands if c[3].get("id") == _be.get("id") and c[0] >= _top - 2.5]
+        if _pool:
+            _pick = min(_pool, key=lambda c: c[1])
+            best = (_pick[0], _pick[2], _pick[3])
+
     if shape == "diff" and len(entries) >= 2:
         parts = []
         for e in entries[:2]:
@@ -156,6 +202,15 @@ def _synth_conclusion(q, entries):
     first = next((s for s in _sentences(e)), "")
     if not first:
         return None
+    # 语义兜底（2026-11-22）：没有命中问题意图的句子时，按语料共现语义图
+    # 选「与问题语义最相关」的句子，而不是机械取第一句
+    _ex = _sem_expand(q)
+    if _ex:
+        _scored = [(sum(1 for w in _ex if w in s), len(s), s) for s in _sentences(e)]
+        _scored = [x for x in _scored if x[0] > 0]
+        if _scored:
+            _scored.sort(key=lambda x: (-x[0], x[1]))
+            first = _scored[0][2]
     shape_cn = {"time": "时间/施行", "amount": "金额或比例", "howto": "办理步骤",
                 "where": "查询渠道", "judge": "判定结论", "general": "直接答案"}.get(shape, "直接答案")
     return (f"知识库条目未直接给出「{shape_cn}」的原文表述；以下为最相关条目摘录："

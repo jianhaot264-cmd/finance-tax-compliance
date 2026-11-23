@@ -74,6 +74,8 @@ FILES = [
     ("54-tax-business-cases.md", "54", "业务事项 · 税费类（11 字段）"),
     ("55-intercompany-business-cases.md", "55", "业务事项 · 往来类（11 字段）"),
     ("56-closing-business-cases.md", "56", "业务事项 · 期末结转类（11 字段）"),
+    ("57-china-crossborder-export.md", "57", "跨境电商 · 中国出口财税合规（监管代码/退税/免税）"),
+    ("58-us-crossborder-compliance.md", "58", "跨境电商 · 美国市场财税合规（关税/州税/联邦税）"),
 ]
 
 H2_RE = re.compile(r"^##\s+(.+?)\s*$")
@@ -81,6 +83,9 @@ SEC_RE = re.compile(r"^(\d+(?:\.\d+)*)")
 FIELD_HEADER = "| 字段 | 内容 |"
 TWO_COL_RE = re.compile(r"^\|\s*([^|]+?)\s*\|\s*(.+?)\s*\|\s*$")
 STATUS_RE = re.compile(r"(现行有效|修订中|草案阶段|已废止|施行后|汇编·动态)")
+
+# 文件级核验日期（从文件头「核验日期：YYYY-MM-DD」提取），供无字段条目兜底
+FILE_VERIFY_DATES = {}
 
 
 def parse_block(block_text, prefix, idx_hint):
@@ -134,6 +139,20 @@ def parse_block(block_text, prefix, idx_hint):
     if not status:
         status = "未标注"
 
+    # 从「核验」/「核验日期」字段提取条目级核验日期，供 trust 层时效性判定使用
+    _src = " ".join([str(fields.get("核验", "") or ""), str(fields.get("核验日期", "") or ""),
+                     str(fields.get("补充（2025 新规）", "") or "")])
+    _m = re.search(r"(\d{4}-\d{2}-\d{2})", _src)
+    _verified_at = _m.group(1) if _m else ""
+    if not _verified_at:
+        # 兜底一：日期写在标题里（如「一、全国性优惠（2026-11-04 核验…）」）
+        _m2 = re.search(r"(\d{4}-\d{2}-\d{2})", heading)
+        if _m2:
+            _verified_at = _m2.group(1)
+    if not _verified_at:
+        # 兜底二：用所属文件头部声明的核验日期
+        _verified_at = FILE_VERIFY_DATES.get(prefix, "")
+
     return {
         "id": eid,
         "file": prefix,
@@ -144,6 +163,7 @@ def parse_block(block_text, prefix, idx_hint):
         "status": status,
         "body_md": body_md,
         "search_text": search_blob,
+        "verified_at": _verified_at,
     }
 
 
@@ -157,6 +177,13 @@ def build():
             continue
         with open(path, "r", encoding="utf-8") as f:
             text = f.read()
+        # 提取文件头部的核验日期，作为该文件内条目的兜底核验日
+        _head = " ".join(text.splitlines()[:15])
+        _hm = re.search(r"核验日期[：:]\s*(\d{4}-\d{2}-\d{2})", _head)
+        if not _hm:
+            _hm = re.search(r"(\d{4}-\d{2}-\d{2})", _head)
+        if _hm:
+            FILE_VERIFY_DATES[prefix] = _hm.group(1)
         # split into '## ' level blocks
         blocks = []
         cur = None
@@ -186,16 +213,16 @@ def build():
                                           "25", "26", "27", "28", "29", "30", "31", "32",
                                           "33", "34", "35", "36", "37", "38", "39",
                                           "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50",
-                                          "51", "52", "53", "54", "55", "56"} else "B"  # A/A+=双源与权威库回库；enrich_kb.py 按元数据实证重算
+                                          "51", "52", "53", "54", "55", "56", "57", "58"} else "B"  # A/A+=双源与权威库回库；enrich_kb.py 按元数据实证重算
             e["source_file"] = fname
             entries.append(e)
             count += 1
         files_meta.append({"file": prefix, "name": fname, "category": category, "entries": count})
 
     data = {
-        "generated_at": "2026-11-09",
-        "verified_at": "2026-11-09",
-        "kb_version": "v15.0",
+        "generated_at": "2026-11-21",
+        "verified_at": "2026-11-21",
+        "kb_version": "v16.1",
         "files": files_meta,
         "entries": entries,
     }

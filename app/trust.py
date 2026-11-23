@@ -261,11 +261,16 @@ def ground_claims(answer_text: str, cited_entries: list[dict],
         v = val.replace(" ", "")
         if not v:
             return "skip"
+        # 答案中的「依据：57-57.3《条目标题》」形式，书名号里是条目标题而非法规名，
+        # 去掉书名号后再比对，避免把合法引用误判为幻觉文号
+        v_nb = v.strip("《》").strip("〈〉")
         if kind == "percentage" and v.rstrip("%") in NUM_STOPWORDS:
             return "skip"
-        if v in cited_blob.replace(" ", ""):
+        cited_flat = cited_blob.replace(" ", "")
+        kb_flat = kb_blob.replace(" ", "")
+        if v in cited_flat or (v_nb and v_nb in cited_flat):
             return "grounded"
-        if v in kb_blob.replace(" ", ""):
+        if v in kb_flat or (v_nb and v_nb in kb_flat):
             return "kb_grounded"
         return "ungrounded"
 

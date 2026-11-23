@@ -38,6 +38,8 @@ UNANSWERABLE_PATTERNS = [
 # 强制弃答（不受字面强匹配信号豁免），避免「问天气答税法」类错位引用。
 DOMAIN_RE = re.compile(
     r"税|发票|社保|公积金|扣除|申报|汇算|退税|免征|减免|优惠|征收|纳税人|会计|账|凭证|"
+    r"HTS|清关|报关|进口|归类|编码|原产地|销售税|关税配额|完税价格|预裁定|反倾销|反补贴|"
+    r"FBA|nexus|de\s*minimis|IEEPA|301|232|9610|9710|9810|1210|1039|海外仓|买单出口|"
     r"报销|抵扣|进项|销项|所得税|增值税|消费税|印花|契税|关税|房产税|残保|滞纳金|复议|"
     r"稽查|纳税信用|注销|工商|执照|个体|小微|缴费|基金|补贴|津贴|出口|跨境|协定|"
     r"准则|分录|科目|结转|折旧|摊销|利润|收入|成本|费用|工资|薪酬|年终奖|劳务|"
@@ -61,6 +63,12 @@ BUILTIN_ALIAS = {
     "专项附加": "专项附加扣除", "婴幼儿照护": "3岁以下婴幼儿照护",
     "追溯": "追征", "育儿补贴": "育儿补贴免征个人所得税",
     "扣除比例": "税前扣除比例", "背靠背": "款项支付 背靠背",
+    # 跨境电商/美国市场术语（2026-11-22 语义层）：用户口语 → 知识库用词
+    "关税编码": "HTS", "海关编码": "HTS", "商品编码": "HTS", "HS编码": "HTS",
+    "海外仓": "9810", "保税仓": "1210", "无票免税": "综试区 无票免税",
+    "买单出口": "骗取出口退税", "平台报送": "涉税信息报送",
+    "零申报": "零申报义务", "单证备案": "备案单证",
+    "递延纳税": "递延", "经济实质": "经济实质 受控外国企业",
 }
 
 # 逐国协定税率已回库的 7 个法域（42 文件）：单一法域问句优先命中对应条目
@@ -259,6 +267,10 @@ class Retriever:
         # 标题主词（去括号注释后）作为问句子串出现，是极强的精确指向信号
         t_core = re.split(r"[（(：:｜|·]", title)[0].strip()
         f["title_in_q"] = 0.22 if (len(t_core) >= 4 and t_core in q) else 0.0
+        # 跨境电商监管代码出现在标题中（如问「9810 怎么退税」命中标题含 9810 的条目）。
+        # 只认监管代码白名单，避免普通年份（如「2024 年契税」）误加权到无关条目。
+        _REG_CODES = ("9610", "9710", "9810", "1210", "1039")
+        f["title_number"] = 0.55 if any(c in q and c in title for c in _REG_CODES) else 0.0
 
         # 字面 gram 信号是中文法规检索的强特征，作为重排主因子（评测驱动修复）
         g_q = self._legacy_gram_score(q, e)
@@ -272,7 +284,8 @@ class Retriever:
                 f["entry_type"] + f["pending"]) * 0.30
         # 实测结论：中文法规短问句下，字面 gram 匹配仍是最强基线；
         # BM25/RRF/语义通道作为补充信号，而非替代（对齐大厂 hybrid search 思路）。
-        score = 1.00 * gram_norm + 0.04 * rank_norm + 0.04 * feat + f["juris"] + f["title_in_q"]
+        score = (1.00 * gram_norm + 0.04 * rank_norm + 0.04 * feat
+                 + f["juris"] + f["title_in_q"] + f["title_number"])
         return {
             "id": eid, "title": title, "doc_no": doc_no,
             "tier": tier, "status": st, "entry_type": e.get("entry_type", ""),
@@ -312,15 +325,25 @@ class Retriever:
         # ① 精确命中规则问句（q == rule.q）直接采用该规则 refs；
         # ② 否则 kw 计分最高且 ≥4（两个强词或一个长词）才 boost，
         #    泛关键词弱命中不 boost，避免错位挤掉正确条目。
-        best, best_sc = None, 0
+        best, best_sc, best_n, best_len = None, 0, 0, 0
         for r in getattr(self, "_rules_boost", []):
             if r.get("q") and r["q"] == q:
                 best, best_sc = r, 10 ** 6
                 break
-            sc = sum(len(k) for k in r["kw"] if k in q)
+            hits = [k for k in r["kw"] if k in q]
+            sc = sum(len(k) for k in hits)
             if sc > best_sc:
-                best, best_sc = r, sc
-        return set(best["refs"]) if best and best_sc >= 4 else set()
+                best, best_sc, best_n, best_len = r, sc, len(hits), len(q or "")
+        # 话题归属判定（2026-11-22 二次调整）：
+        # 单个通用短词（「跨境电商」4 字）不足以认定话题，否则会把无关条目 +0.45 顶到首位
+        # （香港架构题曾被 10.7 综试区核定抢占）；但短问题里一个长词命中就该算数。
+        # 规则：命中 ≥2 个关键词，或最长命中覆盖问题 45% 以上。
+        if not best or best_sc < 4:
+            return set()
+        # 单词命中：需覆盖问题 45% 以上，或本身已足够长（≥5 字，如「零申报义务」）
+        if best_n < 2 and best_sc < max(5, best_len * 0.45):
+            return set()
+        return set(best["refs"])
 
     # ---------------- 对外主接口 ----------------
     def retrieve(self, q, mode="v5", topk=8):
@@ -396,10 +419,14 @@ class Retriever:
         overlap = self._query_overlap(q, top_e.get("title", ""))
         out_of_scope = any(re.search(p, q) for p in UNANSWERABLE_PATTERNS)
         has_domain = bool(DOMAIN_RE.search(q))
-        domain_gate = not has_domain
+        # 兜底：若字面 gram 匹配已极强（>=0.6），说明确有对应条目，不因缺领域词而弃答
+        domain_gate = (not has_domain) and (top_feat.get("gram", 0) < 0.6)
         strong = (top_feat.get("gram", 0) >= 0.22 or
                   top_feat.get("exact_doc_no", 0) > 0)
-        abstain = ((not hits) or out_of_scope or domain_gate or (overlap < 0.15) or
+        # 标题覆盖兜底：overlap 只比对标题，用户用同义说法（「关税编码」vs 标题「HTS 归类」）
+        # 时可能为 0。若字面 gram 匹配已极强（>=0.85）且问题在财税领域内，则不因标题未命中而弃答。
+        _title_gap_ok = (overlap < 0.15) and (top_feat.get("gram", 0) < 0.85)
+        abstain = ((not hits) or out_of_scope or domain_gate or _title_gap_ok or
                    (conf < ABSTAIN_THRESHOLD and not strong))
         trace = [
             {"stage": "query", "terms": ex["terms"], "numbers": ex["numbers"],
