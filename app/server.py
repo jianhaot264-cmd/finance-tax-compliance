@@ -1817,6 +1817,10 @@ def detect_clarify(q):
 
     # ③ 优惠意图 + 缺地区 → 属地口径差异大，主动追问
     #    负闸门：程序性（怎么申请/办理）与存在性（有…吗）问句不追问——答案不随地区改变主结论
+    #    负闸门 C：全国统一口径的数值问题（如小规模月销售额起征点）不追问地区
+    NATIONAL_AMOUNT = re.compile(r"小规模纳税人|起征点|月销售额|季度销售额|免征额")
+    if NATIONAL_AMOUNT.search(text) and re.search(r"多少|标准|比例|限额|门槛|几个点|几万", text):
+        return None
     if (slots["action"] == "incentive" and (slots["tax"] or slots["entity"])
             and not slots["region"] and len(text) <= 30):
         SKIP = re.compile(r"怎么申请|怎么操作|怎么办理|办理流程|申请流程|怎么填|怎么报|"

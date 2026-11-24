@@ -136,7 +136,9 @@ def _synth_conclusion(q, entries):
                 if not re.search(r"应当|须|需要|办理|提交|申请|开具|红冲|作废|重开|丢失|遗失", s):
                     continue
             hit_kw = sum(1 for k in kws if k in s) if kws else 0
-            score = hit_kw * 3 + hit_q + (1 if ent_in_title else 0)
+            # A 层（双官方源核验）优先：同等相关时引用更可信的条目
+            tier_bonus = 2 if str(e.get("tier", "")) == "A" else 0
+            score = hit_kw * 3 + hit_q + (1 if ent_in_title else 0) + tier_bonus
             if shape == "time" and "施行" in s:
                 score += 3
             # 场景对齐加权：问赊销/分期时，"分期收款/收款日"句优先

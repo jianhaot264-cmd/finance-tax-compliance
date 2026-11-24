@@ -91,11 +91,26 @@ async def main():
         opts = await page.eval_on_selector_all("#model-select option[value]:not([value=''])", "els => els.map(e => e.value)")
         llm_status = await page.text_content("#meta-llm")
         cloud_on = "云端已连接" in (llm_status or "")
+        # 云端不可用时探测 endpoint 状态，区分「SDK 未就绪」与「服务端 404/不可达」
+        cloud_probe = ""
+        if not cloud_on:
+            try:
+                cloud_probe = await page.evaluate("""async () => {
+                  const ep = (window.PUBLIC_CONFIG || {}).endpoint;
+                  if (!ep) return "no-endpoint";
+                  try {
+                    const r = await fetch(ep + "/api/health", {method: "GET"});
+                    return "HTTP " + r.status;
+                  } catch (e) { return "unreachable"; }
+                }""")
+            except Exception:
+                cloud_probe = "probe-failed"
+            cloud_probe = f"（endpoint 探测：{cloud_probe}）"
         if cloud_on:
             check("模型选择器已填充", len(opts) > 0, f"{len(opts)} 个模型 · {llm_status}")
             check("云端 Hy4 连接", True, llm_status)
         else:
-            skip("模型选择器已填充", "云端未连接：SDK 未加载或无可用模型（离线仅本地检索）")
+            skip("模型选择器已填充", cloud_probe + "云端未连接：SDK 未加载或无可用模型（离线仅本地检索）")
             skip("云端 Hy4 连接", "云端未连接（外部依赖，非产品功能回归）")
         groups = await page.eval_on_selector_all("#model-select optgroup", "els => els.map(e => e.label)")
         if "云端已连接" in (llm_status or ""):
@@ -113,7 +128,7 @@ async def main():
             check("关于页免费/低价模型价目表", await page.locator("#about-models .model-price-item").count() >= 5,
                   str(await page.locator("#about-models .model-price-item").count()))
         else:
-            skip("关于页免费/低价模型价目表", "云端未连接：价目表依赖云端模型目录")
+            skip("关于页免费/低价模型价目表", cloud_probe + "云端未连接：价目表依赖云端模型目录")
 
         await page.screenshot(path=os.path.join(SHOT_DIR, "01-desktop-chat.png"), full_page=False)
 
@@ -143,7 +158,7 @@ async def main():
         if cloud_on:
             check("HY4 流式作答（>60 字）", result["mode"] in ("llm", "fallback"), result["mode"])
         else:
-            skip("HY4 流式作答（>60 字）", "云端未连接：流式作答依赖云端模型，本地兜底已单独覆盖")
+            skip("HY4 流式作答（>60 字）", cloud_probe + "云端未连接：流式作答依赖云端模型，本地兜底已单独覆盖")
         print("       回答摘录:", (result.get("text") or "").replace("\n", " ")[:180], flush=True)
         # 等待整轮问答结束（流式判定只要求 >60 字，此时 ask 可能仍在 finally 之前）
         try:
@@ -154,7 +169,7 @@ async def main():
         if cloud_on:
             check("云端徽章存在", await page.locator(".llm-badge").count() > 0)
         else:
-            skip("云端徽章存在", "云端未连接：徽章仅云端作答时渲染")
+            skip("云端徽章存在", cloud_probe + "云端未连接：徽章仅云端作答时渲染")
         check("消息操作条存在", await page.locator(".msg-action").count() >= 3)
         check("引用条目已渲染", await page.locator(".ref-chip").count() > 0)
         await page.screenshot(path=os.path.join(SHOT_DIR, "02-chat-answer.png"), full_page=False)

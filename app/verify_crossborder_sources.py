@@ -14,6 +14,27 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 KB_PATH = os.path.join(BASE, "kb.json")
 
 VERIFIED = {
+    "57-57.1": {
+        "sources": [
+            "http://www.customs.gov.cn/customs/2026-01/13/article_2026041015241860378.html",
+            "http://www.customs.gov.cn/customs/2026-01/13/article_2026041015241877353.html",
+            "https://www.dg.gov.cn/ccpit/rcep/zx/content/post_4543548.html",
+        ],
+        "publish": ("多份公告分期增列：9610 见海关总署 2014 年第 12 号，1210 见 2014 年第 57 号，"
+                    "9710/9810 见 2020 年第 75 号，1039 见 2019 年第 221 号"),
+        "note": ("2026-11-24 联网核验：海关总署政策直通车两篇 + 东莞市政府合规指南一致；"
+                 "9610「清单核放、汇总申报」、9810 海外仓、1039 单票货值上限 15 万美元均与原文相符"),
+    },
+    "57-57.5": {
+        "sources": [
+            "https://www.chinatax.gov.cn/chinatax/n810341/n810765/n4182981/201911/c5141966/content.html",
+            "https://12366.chinatax.gov.cn/nszx/onlinemessage/detail?id=5f82a075e55e4417a5d1a4b7d2b1039d",
+            "https://www.chinatax.gov.cn/chinatax/n810219/n810739/c5158952/content.html",
+        ],
+        "publish": "2019-10-26 发布，2020-01-01 起施行（国家税务总局公告 2019 年第 36 号）",
+        "note": ("2026-11-24 联网核验：总局原文、12366 答复、总局报道三源一致；"
+                 "应税所得率统一 4%、三项适用条件、2020-01-01 起施行均与原文相符"),
+    },
     "57-57.3": {
         "sources": [
             "https://fgk.chinatax.gov.cn/zcfgk/c100012/c5238152/content.html",
