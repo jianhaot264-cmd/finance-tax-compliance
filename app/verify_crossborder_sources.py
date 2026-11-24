@@ -14,6 +14,37 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 KB_PATH = os.path.join(BASE, "kb.json")
 
 VERIFIED = {
+    "57-57.2": {
+        "sources": [
+            "https://www.gov.cn/gongbao/content/2012/content_2245516.htm",
+            "https://hainan.chinatax.gov.cn/lawlibrary/zh/24850.jhtml",
+        ],
+        "publish": "2012-06-14 发布（国家税务总局公告 2012 年第 24 号）",
+        "note": ("2026-11-24 联网核验：中国政府网公报与海南税务法规库一致；"
+                 "办法第二条规定退（免）税/免税适用范围与计算按财税〔2012〕39 号执行"),
+    },
+    "57-57.6": {
+        "sources": [
+            "https://www.gov.cn/gongbao/content/2012/content_2245516.htm",
+            "https://hainan.chinatax.gov.cn/lawlibrary/zh/24850.jhtml",
+            "https://chongqing.chinatax.gov.cn/cqtax/zcwj/rdwd/zzs/201908/t20190820_293338.html",
+        ],
+        "publish": "2012-06-14 发布（国家税务总局公告 2012 年第 24 号，第九条申报期限）",
+        "note": ("2026-11-24 联网核验：公报原文、海南法规库、重庆税务问答一致；"
+                 "免税申报为业务发生次月（按季为次季度）申报期内办理，单证留存备查"),
+    },
+    "58-58.1": {
+        "sources": [
+            "https://www.cbp.gov/sites/default/files/2026-10/26_1021_vol_60_no_33_complete.pdf",
+            "https://www.govinfo.gov/content/pkg/FR-2025-09-02/pdf/2025-16802.pdf",
+            "https://www.cbp.gov/sites/default/files/2026-07/260708_bulletin_vol_60_no_18.pdf",
+        ],
+        "publish": ("2025-07-30 第 14324 号行政令暂停，2025-08-29 生效；2026-02-20 第 14388 号行政令继续暂停；"
+                    "2027-07-01 起法定废除（OBBBA）"),
+        "note": ("2026-11-24 联网核验：CBP 海关公报综述、联邦公报实施通知、CBP 暂停规则三源一致；"
+                 "时间线：立法定 2027-07-01 终止 → EO14324 提前暂停（2025-08-29）→ EO14388 延续并设邮政 10% → "
+                 "2026-06-24 邮政非正式入境新规"),
+    },
     "57-57.1": {
         "sources": [
             "http://www.customs.gov.cn/customs/2026-01/13/article_2026041015241860378.html",

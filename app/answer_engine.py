@@ -77,6 +77,7 @@ SHAPE_RULES = [
     ("time",   r"什么时候|何时|施行|生效|执行期|到期|截止", ["施行", "生效", "自", "年", "月", "日"]),
     ("amount", r"多少|比例|限额|税率|额度|几%|多少钱", ["%", "‰", "限额", "比例", "不超过", "以下", "减按", "免征", "起征点"]),
     ("howto",  r"怎么办|怎么处理|如何办理|怎么操作|流程|材料|怎么开|怎么红冲", ["应当", "须", "需要", "办理", "提交", "申请", "开具", "红冲", "作废", "重开"]),
+    ("deadline", r"期限|多久|多长时间|截止|申报期|几日内|多长时间内", ["期限", "次月", "申报期", "日内", "个月", "截止", "之前"]),
     ("where",  r"怎么查|哪里查|在哪查|查询|网站|入口|渠道", ["网站", "平台", "电子税务局", "12366", "税务总局", "查询", "办税"]),
     ("exempt", r"免征|免税|还能免|能不能免|不征税|起征点", ["免征", "免税", "起征点", "减按", "不征"]),
     ("judge",  r"能不能|可以吗|是否|有效吗|允许吗|能否", ["不得", "应当", "可以", "无效", "有效", "免征", "准予"]),
@@ -121,6 +122,9 @@ def _synth_conclusion(q, entries):
                     continue
             if shape == "timepoint" and not re.search(r"确认|之日|当日|次月|收款日|发生", s):
                 continue
+            # deadline：exclude 宽泛的"起"（"2018-10-01 起执行"不是期限）
+            if shape == "deadline" and not re.search(r"期限|次月|申报期|日内|个月|截止|之前|到期", s):
+                continue
             if shape == "exempt" and not re.search(r"免征|免税|起征点", s):
                 continue
             # 数值型：句子须命中问题的至少两个实体（2-gram）且含数字，
@@ -155,7 +159,7 @@ def _synth_conclusion(q, entries):
                 parts.append(f"《{e['title']}》：{cand[1]}（依据 {e['id']}）")
         if parts:
             return "对比两条相关条目（均为原文摘录，未做取舍判断）：" + "；".join(parts)
-    if best and best[0] >= (3 if shape == "general" else 4):
+    if best and best[0] >= (2 if shape == "general" else 4):
         s, e = best[1], best[2]
         return f"{s}（依据：{e['id']}《{e['title']}》）"
     # 未抽到匹配类型的句子：给最相关条目首句 + 明确缺口
