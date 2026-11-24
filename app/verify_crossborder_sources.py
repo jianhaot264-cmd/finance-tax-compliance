@@ -14,6 +14,29 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 KB_PATH = os.path.join(BASE, "kb.json")
 
 VERIFIED = {
+    "57-57.13": {
+        "sources": [
+            "https://www.gov.cn/gongbao/content/2016/content_5041555.htm",
+            "https://www.saac.gov.cn/daj/bmgz/201512/49f6b5b209524c8480794a3fbe388d43/files/fc74e63309eb4fe9b2ed621427e794d3.pdf",
+        ],
+        "publish": "2015-12-11 发布，2016-01-01 起施行（财政部 国家档案局令第 79 号）",
+        "doc_no": "财政部 国家档案局令第 79 号《会计档案管理办法》",
+        "note": ("2026-11-24 联网核验：国务院公报全文与国家档案局原文一致；"
+                 "保管期限分永久与定期（10 年/30 年）：原始凭证、记账凭证、总账/明细账/日记账 30 年，"
+                 "月/季/半年财务报告 10 年，年度财务报告永久，银行对账单与纳税申报表 10 年"),
+    },
+    "57-57.16": {
+        "sources": [
+            "https://www.gov.cn/zhengce/zhengceku/202507/content_7032925.htm",
+            "https://www.gov.cn/zhengce/202507/content_7032928.htm",
+            "https://znhd.neimenggu.chinatax.gov.cn:8443/znhdzsknsrd/detail?id=637871",
+        ],
+        "publish": "2025-07 发布，2025-10-01 起施行（国家税务总局公告 2025 年第 17 号第七条）",
+        "doc_no": "国家税务总局公告 2025 年第 17 号《关于优化企业所得税预缴纳税申报有关事项的公告》第七条",
+        "note": ("2026-11-24 联网核验：政策库全文、官方解读（含两个案例）、内蒙古税务知识库一致；"
+                 "代理出口（含市场采购 1039、外贸综合服务）预缴时须同步报送实际委托出口方基础信息与出口金额；"
+                 "未准确报送的按自营方式由该企业承担相应出口金额的企业所得税；实际委托出口方指实际生产销售单位"),
+    },
     "57-57.20": {
         "sources": [
             "https://www.chinatax.gov.cn/chinatax/n810341/n810770/c1153055/5026996/files/03aaedd5d7174d9c927e7a6a",

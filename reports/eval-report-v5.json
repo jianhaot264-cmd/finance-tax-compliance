@@ -1,6 +1,6 @@
 {
  "summary": {
-  "run_at": "2026-11-24 11:36:55",
+  "run_at": "2026-11-24 11:49:56",
   "kb_version": "v16.0",
   "total_cases": 189,
   "auto_cases": 110,
@@ -471,7 +471,7 @@
     "46-46.7",
     "15-15.14"
    ],
-   "confidence": 0.617,
+   "confidence": 0.6167,
    "abstain": false,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
@@ -910,7 +910,7 @@
     "04-4.8",
     "47-47.1"
    ],
-   "confidence": 0.8072,
+   "confidence": 0.8074,
    "abstain": false,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
@@ -4985,7 +4985,7 @@
     "23-23.10",
     "25-25.30",
     "45-45.5",
-    "45-45.6"
+    "33-33.5"
    ],
    "confidence": 0.5376,
    "abstain": true,
