@@ -14,6 +14,70 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 KB_PATH = os.path.join(BASE, "kb.json")
 
 VERIFIED = {
+    "58-58.4": {
+        "sources": [
+            "https://www.cbp.gov/sites/default/files/2026-10/26_1021_vol_60_no_33_complete.pdf",
+            "https://www.govinfo.gov/content/pkg/FR-2025-09-02/pdf/2025-16802.pdf",
+        ],
+        "publish": "CBP 国际邮政货物申报临时最终规则（2026-06-24 发布）；EO 14324 实施通知（FR 2025-09-02）",
+        "note": ("2026-11-24 核验：CBP 海关公报（2026-10）详述现行邮政非正式入境流程——"
+                 "IMD worksheet 需产品归类等数据元素、次月第 7 日到期、多数邮政件在报关单提交前自动放行；"
+                 "与联邦公报 EO 14324 实施通知（邮政 10% 税率与生效日）互为印证"),
+    },
+    "58-58.20": {
+        "sources": [
+            "https://www.chinatax.gov.cn/chinatax/n810341/n810770/c1153055/5026996/files/03aaedd5d7174d9c927e7a6a",
+            "https://www.chinatax.gov.cn/n810341/n810770/common_list_ssty.html",
+        ],
+        "publish": "中美税收协定第 23 条（消除双重征税）；《企业所得税法》第 23–24 条",
+        "note": ("2026-11-24 核验到总局税收协定库与协定一览表（与 42-42.7 同源）；"
+                 "抵免与 MAP 以协定第 23、25 条为准，具体计算需结合境外所得抵免规定"),
+    },
+    "58-58.16": {
+        "sources": [
+            "https://uscode.house.gov/us/usc/t19/s1671/",
+            "https://uscode.house.gov/us/usc/119-124/t19/s1673/",
+        ],
+        "publish": "19 U.S.C. §1671（反补贴税）、§1673（反倾销税）；调查由 DOC 与 ITC 分工",
+        "note": ("2026-11-24 联网核验：美国法典官网 §1671（补贴+损害两要件）与 §1673（低于公平价值+损害）原文；"
+                 "跨境电商小包同样适用 AD/CVD，且 AD/CVD 商品不享 de minimis 豁免"),
+    },
+    "58-58.19": {
+        "sources": [
+            "https://uscode.house.gov/us/usc/119-134/t19/s1313/",
+            "https://uscode.house.gov/us/usc/119-136/t19/s1558/",
+        ],
+        "publish": "19 U.S.C. §1313（drawback）、§1558（放行后不再退免）；19 CFR Part 190 为实施细则",
+        "note": ("2026-11-24 联网核验：美国法典官网 §1313 原文（含 (b)(1) 替代退税 5 年期限）与 §1558 原文；"
+                 "URL 含公法版本段（119-134/119-136），以 uscode.house.gov 当前版为准；19 CFR 190 细则需另核 eCFR"),
+    },
+    "58-58.13": {
+        "sources": [
+            "https://uscode.house.gov/us/usc/119-118/t26/s1441/",
+            "https://uscode.house.gov/us/usc/119-118/t26/s871/",
+        ],
+        "publish": "26 U.S.C. §1441（扣缴义务）、§871（非居民个人税）；协定待遇见中美协定",
+        "note": ("2026-11-24 联网核验：美国法典官网 §1441 原文（(a) 一般扣缴 30%、(c)(1) ECI 例外）与 §871 原文"
+                 "（(a) 30% FDAP、(b) ECI 累进）；W-8BEN/W-8BEN-E 为申报凭证，协定优惠须满足居民/受益所有人/LOB 条件"),
+    },
+    "58-58.12": {
+        "sources": [
+            "https://uscode.house.gov/us/usc/119-118/t26/s871/",
+            "https://uscode.house.gov/us/usc/119-120/t26/s872/",
+        ],
+        "publish": "26 U.S.C. §871/§872/§882/§864（ECI 与外国公司税负）；申报表 1120-F",
+        "note": ("2026-11-24 联网核验：美国法典官网 §871（(b) ECI 按累进税率）、§872（(a) 毛所得范围）原文；"
+                 "ETBUS（是否在美国从事贸易或业务）与 ECI 判定见 §864 与财政部条例，需按原文逐条对照"),
+    },
+    "58-58.23": {
+        "sources": [
+            "https://uscode.house.gov/us/usc/119-118/t26/s1441/",
+            "https://uscode.house.gov/us/usc/119-118/t26/s871/",
+        ],
+        "publish": "26 U.S.C. §871/§881/§1441（跨境资金回流的联邦税负）",
+        "note": ("2026-11-24 联网核验：§1441 扣缴与 §871 非居民税负原文；"
+                 "回流路径（股息/利息/特许权/服务费）适用税率与协定待遇不同，§881 分支需另核原文"),
+    },
     "57-57.13": {
         "sources": [
             "https://www.gov.cn/gongbao/content/2016/content_5041555.htm",
