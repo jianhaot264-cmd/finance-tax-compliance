@@ -14,6 +14,80 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 KB_PATH = os.path.join(BASE, "kb.json")
 
 VERIFIED = {
+    "57-57.20": {
+        "sources": [
+            "https://www.chinatax.gov.cn/chinatax/n810341/n810770/c1153055/5026996/files/03aaedd5d7174d9c927e7a6a",
+            "https://www.chinatax.gov.cn/n810341/n810770/common_list_ssty.html",
+        ],
+        "publish": "税收协定常设机构条款（以中美协定第 5 条为代表）；美国侧见 IRC § 864/§ 882",
+        "note": ("2026-11-24 核验到总局税收协定库与其协定一览表（与 42-42.7 同源）；"
+                 "常设机构判定以协定第 5 条为准，境外仓储是否构成 PE 需按「固定场所+经常性+营业活动」三要件判断；"
+                 "美国侧 IRC 条款需按 IRS 原文复核后使用"),
+    },
+    "57-57.21": {
+        "sources": [
+            "https://www.chinatax.gov.cn/chinatax/n810341/n810770/c1153055/5026996/files/03aaedd5d7174d9c927e7a6a",
+            "https://www.chinatax.gov.cn/n810341/n810770/common_list_ssty.html",
+        ],
+        "publish": "内地与香港税收安排、中新税收协定（总局协定库）",
+        "note": ("2026-11-24 核验到总局税收协定库与协定一览表（与 42-42.7 同源）；"
+                 "中间层架构的税务要点须结合协定受益所有人、CFC 规则与居民身份判定综合判断，个案差异大"),
+    },
+    "57-57.19": {
+        "sources": [
+            "https://www.chinatax.gov.cn/chinatax/n810214/n810641/n2985871/n2985913/n2986135/c2993452/content.html",
+            "https://hainan.chinatax.gov.cn/xxgk_6_1/13151289.html",
+            "https://12366.chinatax.gov.cn/fwtz/print?bh=0000000002016072200009&iszs=1",
+        ],
+        "publish": "2016-07-13 发布，2016-09-01 起施行（国家税务总局公告 2016 年第 46 号）",
+        "note": ("2026-11-24 联网核验：总局原文、海南税务、12366 三源一致；"
+                 "四类评定标准（净资产/纳税信用 A 或 B/海关认证/外汇 A）、办结时限 5/10/15/20 个工作日与原文相符"),
+    },
+    "57-57.18": {
+        "sources": [
+            "http://www.customs.gov.cn/customs/fileDir/resource/cms/article/302267/3183138/2020070916174440379.doc",
+            "https://www.mofcom.gov.cn/cms_files/filemanager/1077459795/attach/20239/20200703160927113.pdf",
+            "http://nanning.customs.gov.cn/guangzhou_customs/2020-07/03/article_2026063012323717934.html",
+        ],
+        "publish": "2020-06-12 发布，2020-07-01 起试点（海关总署公告 2020 年第 75 号）",
+        "note": ("2026-11-24 联网核验：海关总署原文、商务部文告全文、广州海关落地报道一致；"
+                 "9710/9810 定义、10 个直属海关试点、综试区内 5000 元以下不涉证不涉检不涉税简化申报均相符"),
+    },
+    "57-57.11": {
+        "sources": [
+            "https://www.gov.cn/gongbao/content/2019/content_5428473.htm",
+            "https://www.gov.cn/zhengce/zhengceku/2019-10/26/content_5445324.htm",
+            "https://www.safe.gov.cn/xiamen/file/file/20210610/5194fa0960254822b2f4794752a6645e.pdf",
+        ],
+        "publish": "2019-04-29 发布（汇发〔2019〕13 号），自发布之日起施行",
+        "note": ("2026-11-24 联网核验：国务院公报、政策库原文、外汇局货物贸易问答一致；"
+                 "支付机构名录登记、单笔 5 万美元上限、年度 20 万美元以下小微跨境电商可免名录登记均相符"),
+    },
+    "57-57.12": {
+        "sources": [
+            "http://gansu.chinatax.gov.cn/art/2026/10/12/art_648_479654.html",
+            "http://www.124.gov.cn/yasf/202511/t4795413.shtml",
+            "https://hxqfy.tjcourt.gov.cn/article/detail/2022/03/id/6600232.shtml",
+        ],
+        "publish": "《税收征收管理法》第六十六条；《刑法》第二百零四条（现行有效）",
+        "note": ("2026-11-24 联网核验：甘肃税务（中国税务报）、湖北法治网、天津法院三源一致；"
+                 "征管法 66 条（追缴+1~5 倍罚款+停办退税）与刑法 204 条（数额较大 5 年以下、巨大 5–10 年、特别巨大 10 年以上至无期）相符；"
+                 "另注：总局 2026 年第 5 号公告已明确停办期限分档（<10 万半年至 1 年 … 500 万以上 2–3 年）"),
+    },
+    "57-57.7": {
+        "sources": [
+            "https://gss.mof.gov.cn/gzdt/zhengcefabu/202602/t20260209_3983561.htm",
+            "https://www.gov.cn/lianbo/202602/content_7057577.htm",
+            "http://www.customs.gov.cn/customs/2026-03/13/article_2026031314082681779.html",
+        ],
+        "publish": "2026-02-06 发布，执行期 2026-01-01 至 2027-12-31（财政部 海关总署 税务总局公告 2026 年第 16 号）",
+        "doc_no": "财政部 海关总署 税务总局公告 2026 年第 16 号（延续 2023 年第 4 号、第 34 号）",
+        "status": "现行有效",
+        "note": ("2026-11-24 联网核验：财政部关税司原文、中国政府网、海关总署解读三源一致；"
+                 "1210/9610/9710/9810 项下出口、6 个月内原状退运（不含食品）免征进口关税与进口环节增值税/消费税、"
+                 "出口关税退还；已退税须先补缴并凭《出口货物已补税/未退税证明》办理；"
+                 "另：海关总署已全国推广 9610 跨关区退货（原 2024 年第 167 号试点）"),
+    },
     "57-57.15": {
         "sources": [
             "https://fgk.chinatax.gov.cn/eng/c102962/c102967/c102998/c103018/c5246322/content.html",
@@ -165,6 +239,13 @@ def main():
             e["verified_note"] = v["note"]
             f = e.setdefault("fields", {})
             f["公布/施行"] = v["publish"]
+            if v.get("doc_no"):
+                e["doc_no"] = v["doc_no"]
+                f["文号"] = v["doc_no"]
+            if v.get("status"):
+                e["status_norm"] = v["status"]
+                e["status"] = v["status"]
+                f["时效性"] = v["status"]
             f["信源"] = "；".join(v["sources"])
             f["核验"] = v["note"]
             flags = [x for x in (e.get("quality_flags") or []) if x not in ("no_url_source", "missing_publish_effective")]

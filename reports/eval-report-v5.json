@@ -1,6 +1,6 @@
 {
  "summary": {
-  "run_at": "2026-11-24 11:00:09",
+  "run_at": "2026-11-24 11:36:55",
   "kb_version": "v16.0",
   "total_cases": 189,
   "auto_cases": 110,
@@ -4985,7 +4985,7 @@
     "23-23.10",
     "25-25.30",
     "45-45.5",
-    "44-44.7"
+    "45-45.6"
    ],
    "confidence": 0.5376,
    "abstain": true,
@@ -5479,7 +5479,7 @@
     "10-10.7",
     "10-10.6"
    ],
-   "confidence": 0.7768,
+   "confidence": 0.7767,
    "abstain": false,
    "recall_legacy": 1.0,
    "recall_v5": 1.0,
