@@ -14,6 +14,24 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 KB_PATH = os.path.join(BASE, "kb.json")
 
 VERIFIED = {
+    "58-58.5": {
+        "sources": [
+            "https://uscode.house.gov/us/usc/119-118/t19/s1401a/",
+            "https://uscode.house.gov/us/usc/119-124/t19/s1500/",
+        ],
+        "publish": "19 U.S.C. §1401a（估价方法序位）、§1500（完税估价与归类清算）；HTSUS 及 GRI 见 USITC",
+        "note": ("2026-11-24 联网核验：§1401a(a) 六种估价方法序位（成交价→相同→类似→倒扣→计算→兜底）与"
+                 "§1500 完税估价/归类/清算程序原文；HTS 归类总规则（GRI）见 USITC 官网 HTSUS 现行版"),
+    },
+    "58-58.15": {
+        "sources": [
+            "https://uscode.house.gov/us/usc/119-121/t26/s1059A/",
+            "https://www.chinatax.gov.cn/chinatax/n810341/n810770/c1153055/5026996/files/03aaedd5d7174d9c927e7a6a",
+        ],
+        "publish": "26 U.S.C. §482（转让定价）、§1059A（关联方进口成本上限）；中美协定第 9 条",
+        "note": ("2026-11-24 联网核验：§1059A 原文明确以 §482 关联方定义为前提，并限制关联进口的税基/存货成本"
+                 "不得超过海关估价；协定第 9 条（关联企业）见总局协定库；具体调整方法见 26 CFR 1.482 与OECD 指南"),
+    },
     "58-58.4": {
         "sources": [
             "https://www.cbp.gov/sites/default/files/2026-10/26_1021_vol_60_no_33_complete.pdf",
