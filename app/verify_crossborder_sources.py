@@ -14,6 +14,66 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 KB_PATH = os.path.join(BASE, "kb.json")
 
 VERIFIED = {
+    "57-57.15": {
+        "sources": [
+            "https://fgk.chinatax.gov.cn/eng/c102962/c102967/c102998/c103018/c5246322/content.html",
+            "https://hainan.chinatax.gov.cn/xxgk_6_1/26158209.html",
+            "https://12366.chinatax.gov.cn/bsznBLH/print?bh=fad4be5ee1cb43d5b9d3b91e443575bd",
+        ],
+        "publish": "国务院令第 810 号（2025-06-20 公布并施行）；配套总局公告 2025 年第 15 号",
+        "note": ("2026-11-24 联网核验：总局法规库 810 号令全文、海南税务 15 号公告全文、12366 办税指南一致；"
+                 "报送时间（30 日内报基本信息、季度终了次月报身份与收入）、渠道（电子税务局/接口直连）、"
+                 "首次报送 2025-07-01 至 07-30 与 2025-10-01 至 10-31 均与原文相符"),
+    },
+    "57-57.8": {
+        "sources": [
+            "https://images.mofcom.gov.cn/bgt/201606/20160606145534433.pdf",
+            "https://shanghai.chinatax.gov.cn/gate/big5/shanghai.chinatax.gov.cn/tax/zcfw/zcfgk/jckss/201604/t422819.html",
+            "http://www.customs.gov.cn/eportal/ui?pageId=374112&msgDataId=9a88c857124445559e11f34984981d7b",
+        ],
+        "publish": "2016-03-24 发布，2016-04-08 起执行（财关税〔2016〕18 号）；限值经财关税〔2018〕49 号调整",
+        "note": ("2026-11-24 联网核验：商务部文告原文、上海税务原文、海关总署答复一致；"
+                 "限值已由 49 号文提至单次 5000 元/年度 26000 元，条目内容与之一致"),
+    },
+    "57-57.10": {
+        "sources": [
+            "https://www.chinatax.gov.cn/chinatax/c102449/c5239196/content.html",
+            "https://xizang.chinatax.gov.cn/art/2017/11/21/art_5347_228760.html",
+            "https://12366.chinatax.gov.cn/nszx/onlinemessage/detail?id=3a5f66ed06b3450d98cd4e2e8cf9e927",
+        ],
+        "publish": "财税〔2016〕36 号附件 4，2016-05-01 起执行",
+        "note": ("2026-11-24 联网核验：总局问答、西藏税务、12366 答复三源一致；"
+                 "附件 4 第一条零税率 9 项、第二条免税 8 类（含向境外单位提供完全在境外消费的服务与无形资产）"),
+    },
+    "57-57.14": {
+        "sources": [
+            "https://www.chinatax.gov.cn/chinatax/c102449/c5239196/content.html",
+            "https://xizang.chinatax.gov.cn/art/2017/11/21/art_5347_228760.html",
+            "https://www.gov.cn/gongbao/content/2012/content_2245516.htm",
+        ],
+        "publish": "36 号附件 4（2016-05-01 起）与财税〔2012〕39 号并行",
+        "note": ("2026-11-24 联网核验：36 号附件 4 区分零税率/免税两组清单；"
+                 "总局公告 2012 年第 24 号第二条明确退（免）税范围与计算按 39 号执行，两者边界可交叉印证"),
+    },
+    "57-57.17": {
+        "sources": [
+            "https://www.chinatax.gov.cn/chinatax/n810341/n810765/n3359382/201809/c3937100/content.html",
+            "https://www.chinatax.gov.cn/chinatax/n810341/n810765/n4182981/201911/c5141966/content.html",
+            "https://12366.chinatax.gov.cn/nszx/onlinemessage/detail?id=2b0100cddb164f0f9e0e875db1edfd7b",
+        ],
+        "publish": "综试区政策：财税〔2018〕103 号（2018-10-01 起）与总局公告 2019 年第 36 号（2020-01-01 起）",
+        "note": ("2026-11-24 联网核验：103 号原文（综试区注册+平台登记+属地海关申报三条件）与 36 号公告（4% 应税所得率）"
+                 "及 12366 适用性答复一致；区内外差异以是否满足三条件为准"),
+    },
+    "57-57.9": {
+        "sources": [
+            "https://www.dg.gov.cn/ccpit/rcep/zx/content/post_4543548.html",
+            "http://www.customs.gov.cn/customs/2026-01/13/article_2026041015241860378.html",
+        ],
+        "publish": "市场采购贸易监管方式代码 1039（海关总署 2019 年第 221 号公告）",
+        "note": ("2026-11-24 联网核验：东莞市政府合规指南与海关总署政策直通车一致；"
+                 "1039 单票货值上限 15 万美元、免征增值税、申报流程简化"),
+    },
     "57-57.2": {
         "sources": [
             "https://www.gov.cn/gongbao/content/2012/content_2245516.htm",
