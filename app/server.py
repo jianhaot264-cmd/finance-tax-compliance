@@ -1860,6 +1860,10 @@ AUDIT_INTENT_RE = re.compile(
 def route_role(q):
     if AUDIT_INTENT_RE.search(q):
         return "compliance-auditor"
+    # 复合前瞻题（到期优惠 + 预警/提前准备）需跨税种编排，归主理人
+    if re.search(r"(到期|失效).{0,12}(优惠|政策).{0,12}(预警|提醒|提前)|"
+                 r"(预警|提前准备|提前规划).{0,12}(到期|失效|优惠)", q or ""):
+        return "lead"
     best, best_hits = "lead", 0
     for rid, kws in ROLE_KEYWORDS:
         hits = sum(1 for k in kws if k in q)

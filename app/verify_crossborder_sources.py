@@ -14,6 +14,36 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 KB_PATH = os.path.join(BASE, "kb.json")
 
 VERIFIED = {
+    "58-58.2": {
+        "sources": [
+            "https://uscode.house.gov/us/usc/119-118/t50/s1701",
+            "https://uscode.house.gov/us/usc/119-124/t19/s2132/",
+        ],
+        "publish": "50 U.S.C. §1701（IEEPA 紧急状态授权）、19 U.S.C. §2132（1974 年贸易法第 122 条国际收支授权）",
+        "note": ("2026-11-29 联网核验：美国法典官网 §1701 与 §2132 原文；"
+                 "§1701 须先宣布国家紧急状态方可行使 1702 授权；"
+                 "§2132 临时附加税上限 15%、最长 150 天，可经国会延长"),
+    },
+    "58-58.3": {
+        "sources": [
+            "https://uscode.house.gov/us/usc/119-134/t19/s2411/",
+            "https://ustr.gov/node/9549",
+            "https://ustr.gov/sites/default/files/files/Issue_Areas/Enforcement/Section%20301/Published%20Phase%20One%20Initiation%20Notice.pdf",
+        ],
+        "publish": "19 U.S.C. §2411（第 301 条授权）；USTR 调查与清单以联邦公报公告为准",
+        "note": ("2026-11-29 联网核验：§2411 原文（(a) 强制行动 / (b) 裁量行动 / (c) 权限范围）"
+                 "与 USTR 官方 301 事实页、联邦公报调查通知 PDF；历史清单 1-4 分批加征 25%"),
+    },
+    "58-58.21": {
+        "sources": [
+            "https://uscode.house.gov/us/usc/119-134/t19/s1641/",
+            "https://www.govinfo.gov/content/pkg/CFR-2024-title19-vol1/pdf/CFR-2024-title19-vol1-part111.pdf",
+        ],
+        "publish": "19 U.S.C. §1641（报关行许可）、19 CFR Part 111（报关行规则，GPO 汇编 2024 版）",
+        "note": ("2026-11-29 联网核验：§1641 原文（持牌要求、全国许可、无照经营每笔罚则上限 1 万美元）"
+                 "与 GPO 官方 CFR 第 19 篇第 111 部分 PDF（285KB 真实文本）；"
+                 "eCFR 对自动化访问有限制，故采用 GPO 汇编版；IOR 责任另见 19 CFR Part 101"),
+    },
     "58-58.5": {
         "sources": [
             "https://uscode.house.gov/us/usc/119-118/t19/s1401a/",
